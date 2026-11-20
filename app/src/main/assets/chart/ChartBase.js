@@ -43,6 +43,17 @@ export default class ChartBase {
     this.config.transX = width - maxIndex * spacing;
   }
 
+  resetCtxState() {
+    const ctx = this.ctx;
+    ctx.textAlign = "start";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = "#000";
+    ctx.strokeStyle = "#000";
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = 1;
+    ctx.setLineDash([]);
+  }
+
   // 计算可见数据下标范围的通用方法
   calcDataRangeIndices(length) {
     const { spacing, transX, scale } = this.config;

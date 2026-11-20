@@ -27,12 +27,13 @@ export default class KlineChart extends ChartBase {
 
   calcPositions() {
     const { width, height } = this.canvas;
-    const ys = (this.config.title ? 40 * this.dpr : 0) + 30 * this.dpr; // 标题+图例高度
-    const ye = 50 * this.dpr; // X轴标签高度
-    const xs = 80 * this.dpr; // Y轴宽度
-    const xe = 80 * this.dpr;
+    this.infoBarHeight = 50 * this.dpr;
+    const titleHeight = this.config.title ? 40 * this.dpr : 0;
+    const ys = titleHeight + this.infoBarHeight + 10 * this.dpr;
+    const ye = 50 * this.dpr;
+    const xs = 100 * this.dpr;
+    const xe = 100 * this.dpr;
 
-    // 计算上下两个图表区域
     const chartHeight = height - ye - ys;
     const klineHeight = chartHeight * 0.7;
     const shareHeight = chartHeight * 0.3;
@@ -45,6 +46,7 @@ export default class KlineChart extends ChartBase {
       width: width - xe - xs,
       kHeight: klineHeight,
       vHeight: shareHeight,
+      infoBarY: titleHeight,
     };
   }
 
@@ -55,6 +57,7 @@ export default class KlineChart extends ChartBase {
     );
     this.ctx.font = 12 * this.dpr + "px Arial";
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.resetCtxState();
     const yAxisRanges = this.calculateYAxisRanges();
     // 绘制各种图表元素
     this.drawGridlines();
@@ -71,16 +74,10 @@ export default class KlineChart extends ChartBase {
     this.drawVolumeArea(yAxisRanges);
     super.restoreClipArea();
 
+    this.drawHoverCrosshair();
     this.drawLegend();
     this.drawTitle();
-
-    // 绘制hover数据提示
-    if (this.hoverData) {
-      this.drawHoverData(
-        this.collectHoverDataPoints.bind(this),
-        this.config.labels || []
-      );
-    }
+    this.drawInfoBar();
   }
 
   // 绘制K线图区域
@@ -217,7 +214,6 @@ export default class KlineChart extends ChartBase {
   drawYAxisLabels(yAxisRanges) {
     const { x, ky, vy, width, kHeight, vHeight } = this.chartArea;
     const color = this.config.colors.axis;
-    // K线图区域Y轴标签
     const { max: kMax, min: kMin } = yAxisRanges["kline"];
     const kf = this.config.formatter?.kline;
     const kStep = (kMax - kMin) / 5;
@@ -229,7 +225,6 @@ export default class KlineChart extends ChartBase {
       super.drawAxisLabel(lx, yi, text, "right", color);
       super.drawAxisLabel(rx, yi, text, "left", color);
     }
-    // 交易量区域Y轴标签 (合并左右两侧)
     const { max: sMax, min: sMin } = yAxisRanges["share"];
     const { max: aMax, min: aMin } = yAxisRanges["amount"];
     const sf = this.config.formatter?.share;
@@ -242,9 +237,7 @@ export default class KlineChart extends ChartBase {
       const lx = x - 30 * this.dpr;
       const rx = x + width + 30 * this.dpr;
       const yi = vy + vHeight - (i * vHeight) / 3 + 4 * this.dpr;
-      // 左侧标签
       super.drawAxisLabel(lx, yi, sText, "right", color);
-      // 右侧标签
       super.drawAxisLabel(rx, yi, aText, "left", color);
     }
   }
@@ -370,11 +363,146 @@ export default class KlineChart extends ChartBase {
     );
   }
 
+  // 绘制hover十字线
+  drawHoverCrosshair() {
+    if (!this.hoverData) return;
+    const { dataIndex } = this.hoverData;
+    const { ky, kHeight, vy, vHeight } = this.chartArea;
+    const xi = this.calcDatumIndex(dataIndex);
+    this.ctx.beginPath();
+    this.ctx.strokeStyle = this.config.colors.axis;
+    this.ctx.globalAlpha = 0.4;
+    this.ctx.lineWidth = 1 * this.dpr;
+    this.ctx.setLineDash([4 * this.dpr, 4 * this.dpr]);
+    this.ctx.moveTo(xi, ky);
+    this.ctx.lineTo(xi, vy + vHeight);
+    this.ctx.stroke();
+    this.ctx.setLineDash([]);
+    this.ctx.globalAlpha = 1;
+  }
+
+  // 绘制hover信息栏
+  drawInfoBar() {
+    const data = this.config.data || [];
+    if (data.length === 0) return;
+
+    const index = this.hoverData ? this.hoverData.dataIndex : data.length - 1;
+    const datum = data[index];
+    if (!datum) return;
+
+    const labels = this.config.labels || [];
+    const label = labels[index] || `数据${index + 1}`;
+    const kf = this.config.formatter?.kline;
+    const sf = this.config.formatter?.share;
+    const af = this.config.formatter?.amount;
+    const cf = this.config.formatter?.change;
+    const amf = this.config.formatter?.amplitude;
+
+    const isUp = datum.latest >= datum.open;
+    const upColor = this.config.colors.rising;
+    const dnColor = this.config.colors.falling;
+    const axisColor = this.config.colors.axis;
+
+    const barX = this.chartArea.x;
+    const barY = this.chartArea.infoBarY;
+    const barH = this.infoBarHeight;
+    const row1Y = barY + barH * 0.32;
+    const row2Y = barY + barH * 0.68;
+    const itemWidth = 90 * this.dpr;
+    const cellGap = 10 * this.dpr;
+    const rowWidth = this.canvas.width;
+
+    const row1 = [];
+    const row2 = [{ tag: "", val: null, tagBold: false, valBold: false }];
+
+    const cell = (row, tag, val, valColor, tagBold, valBold) => {
+      row.push({ tag, val, valColor, tagBold: !!tagBold, valBold: !!valBold });
+    };
+
+    cell(row1, label, null, null, true);
+    cell(row1, "开", kf ? kf(datum.open) : datum.open, isUp ? upColor : dnColor);
+    cell(row1, "高", kf ? kf(datum.high) : datum.high, upColor);
+    cell(row1, "低", kf ? kf(datum.low) : datum.low, dnColor);
+    cell(row1, "收", kf ? kf(datum.latest) : datum.latest, isUp ? upColor : dnColor);
+    if (datum.change_pct !== undefined && datum.change_pct !== null) {
+      const v = cf
+        ? cf(datum.change_pct)
+        : (Number(datum.change_pct) >= 0 ? "+" : "") +
+          datum.change_pct.toFixed(2) +
+          "%";
+      const isRise = Number(datum.change_pct) >= 0;
+      cell(row1, "涨幅", v, isRise ? upColor : dnColor, false, true);
+    }
+    if (datum.amplitude_pct !== undefined && datum.amplitude_pct !== null) {
+      const v = amf
+        ? amf(datum.amplitude_pct)
+        : datum.amplitude_pct.toFixed(2) + "%";
+      cell(row1, "振幅", v, axisColor);
+    }
+
+    this.config.maList?.forEach((ma) => {
+      if (
+        super.isLegendItemVisible(ma.key) &&
+        datum[ma.key] !== undefined
+      ) {
+        const color = this.config.colors[ma.key] || "#0000ff";
+        const val = datum[ma.key];
+        cell(row2, ma.name, kf ? kf(val) : val.toFixed(3), color);
+      }
+    });
+    if (datum.share !== undefined && super.isLegendItemVisible("share")) {
+      const v = sf ? sf(datum.share) : datum.share;
+      cell(row2, "量", v, this.config.colors.share);
+    }
+    if (datum.amount !== undefined && super.isLegendItemVisible("amount")) {
+      const v = af ? af(datum.amount) : datum.amount;
+      cell(row2, "额", v, this.config.colors.amount);
+    }
+
+    this.ctx.textAlign = "left";
+    this.ctx.textBaseline = "middle";
+
+    const maxCols = Math.max(row1.length, row2.length);
+    const gridWidth = maxCols * itemWidth + (maxCols - 1) * cellGap;
+    const startX = Math.max(0, (rowWidth - gridWidth) / 2);
+    const colXs = Array.from(
+      { length: maxCols },
+      (_, i) => startX + i * (itemWidth + cellGap)
+    );
+
+    const drawRow = (cells, rowY) => {
+      cells.forEach((c, i) => {
+        const cursorX = colXs[i];
+        if (c.tag) {
+          this.ctx.fillStyle = axisColor;
+          this.ctx.font = c.tagBold
+            ? `bold ${12 * this.dpr}px Arial`
+            : `${12 * this.dpr}px Arial`;
+          this.ctx.fillText(c.tag, cursorX, rowY);
+        }
+        if (c.val !== undefined && c.val !== null && c.val !== "") {
+          this.ctx.fillStyle = c.valColor || axisColor;
+          this.ctx.font = c.valBold
+            ? `bold ${12 * this.dpr}px Arial`
+            : `${12 * this.dpr}px Arial`;
+          this.ctx.fillText(
+            c.val,
+            cursorX + itemWidth - this.ctx.measureText(c.val).width,
+            rowY
+          );
+        }
+      });
+    };
+
+    drawRow(row1, row1Y);
+    drawRow(row2, row2Y);
+  }
+
   // 获取图例项数据
   getLegendItems() {
     if (!(this.config.data?.length > 0)) return [];
     const legendX = 60 * this.dpr;
-    const legendY = (this.config.title ? 60 : 20) * this.dpr;
+    const legendY = this.chartArea.infoBarY + this.infoBarHeight;
     const legendItems = [];
     // K线图例项
     legendItems.push({

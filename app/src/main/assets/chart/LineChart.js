@@ -63,6 +63,7 @@ export default class LineChart extends ChartBase {
     this.dataRangeIndices = this.calcDataRangeIndices(dataLength);
     this.ctx.font = 12 * this.dpr + "px Arial";
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.resetCtxState();
     const yAxisRanges = Object.fromEntries(
       Object.entries(this.config.yAxis).flatMap(([key, arr]) =>
         arr
