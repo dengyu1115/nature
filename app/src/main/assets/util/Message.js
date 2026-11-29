@@ -57,7 +57,8 @@ class Message {
       maxWidth: "400px",
       cursor: "pointer",
       border: "1px solid",
-      backgroundColor: "white",
+      backgroundColor: "var(--color-bg)",
+      color: "var(--color-text)",
     });
 
     const { color, icon } = TYPE_CONFIG[type] || TYPE_CONFIG.info;
