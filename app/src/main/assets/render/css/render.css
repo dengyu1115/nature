@@ -1,11 +1,42 @@
+:root {
+  --color-primary: #1890ff;
+  --color-primary-hover: #40a9ff;
+  --color-primary-bg: #e6f7ff;
+  --color-success: #52c41a;
+  --color-success-hover: #73d13d;
+  --color-danger: #ff4d4f;
+  --color-danger-hover: #ff7875;
+  --color-border: #d9d9d9;
+  --color-bg: #ffffff;
+  --color-bg-soft: #f5f5f5;
+  --color-text: #333333;
+  --color-text-secondary: #555555;
+  --color-text-strong: #181717;
+  --color-text-placeholder: #999999;
+  --color-gray-ccc: #cccccc;
+  --color-gray-666: #666666;
+  --color-highlight: #e6f7ff;
+  --color-scrollbar: #d2def7;
+  --color-tab-active: #007bff;
+  --color-tab-border: #f4f5f7;
+
+  --font-family: sans-serif-thin;
+  --font-size-base: 14px;
+
+  --btn-radius: 3px;
+  --scrollbar-width: 1px;
+}
+
 html,
 body {
   margin: 0;
   padding: 0;
-  font-family: sans-serif-thin;
+  font-family: var(--font-family);
   box-sizing: border-box;
   overscroll-behavior: none;
-  font-size: 14px;
+  font-size: var(--font-size-base);
+  background-color: var(--color-bg);
+  color: var(--color-text);
 }
 
 *,
@@ -20,79 +51,154 @@ textarea {
 }
 
 ::-webkit-scrollbar {
-  width: 1px;
-  height: 1px;
+  width: var(--scrollbar-width);
+  height: var(--scrollbar-width);
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: #d2def7;
+  background-color: var(--color-scrollbar);
+}
+
+.component.page {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
+.component.container {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
+.component.container[style*="border"] {
+  border-color: var(--color-border);
+}
+
+.component.panel,
+.component.table {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
+.component.table table {
+  background-color: var(--color-bg);
+}
+
+.component.table thead th {
+  background-color: var(--color-bg-soft);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+
+.component.table tbody td {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+
+.component.table tbody tr:hover td {
+  background-color: var(--color-bg-soft);
 }
 
 .component.tab-header button {
   border: none;
   background: none;
-  border-bottom: 1px solid #f4f5f7;
+  border-bottom: 1px solid var(--color-tab-border);
+  color: var(--color-text);
 }
 
 .component.tab-header button.active {
-  border-bottom: 1px solid #007bff;
+  border-bottom: 1px solid var(--color-tab-active);
+}
+
+.component.tab-body {
+  background-color: var(--color-bg);
+  color: var(--color-text);
 }
 
 .component.table-btn {
   cursor: pointer;
   border: none;
-  border-radius: 3px;
-  background-color: #1890ff;
-  color: white;
+  border-radius: var(--btn-radius);
+  background-color: var(--color-primary);
+  color: var(--color-bg);
 }
 
 .component.table-btn.text {
   background-color: transparent;
-  color: #1890ff;
+  color: var(--color-primary);
   border: 1px solid transparent;
 }
 
 .component.table-btn.text:hover {
-  background-color: #e6f7ff;
+  background-color: var(--color-primary-bg);
 }
 
 .component.table-btn.primary {
-  background-color: #1890ff;
-  color: white;
-  border: 1px solid #1890ff;
+  background-color: var(--color-primary);
+  color: var(--color-bg);
+  border: 1px solid var(--color-primary);
 }
 
 .component.table-btn.primary:hover {
-  background-color: #40a9ff;
+  background-color: var(--color-primary-hover);
 }
 
 .component.table-btn.default {
-  background-color: #fff;
-  color: #555;
-  border: 1px solid #d9d9d9;
+  background-color: var(--color-bg);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
 }
 
 .component.table-btn.default:hover {
-  background-color: #f5f5f5;
-  border-color: #40a9ff;
+  background-color: var(--color-bg-soft);
+  border-color: var(--color-primary-hover);
 }
 
 .component.table-btn.success {
-  background-color: #52c41a;
-  border: 1px solid #52c41a;
+  background-color: var(--color-success);
+  border: 1px solid var(--color-success);
+  color: var(--color-bg);
 }
 
 .component.table-btn.success:hover {
-  background-color: #73d13d;
+  background-color: var(--color-success-hover);
 }
 
 .component.table-btn.danger {
-  background-color: #ff4d4f;
-  border: 1px solid #ff4d4f;
+  background-color: var(--color-danger);
+  border: 1px solid var(--color-danger);
+  color: var(--color-bg);
 }
 
 .component.table-btn.danger:hover {
-  background-color: #ff7875;
+  background-color: var(--color-danger-hover);
+}
+
+.component.button {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--btn-radius);
+  cursor: pointer;
+}
+
+.component.button:hover {
+  background-color: var(--color-bg-soft);
+  border-color: var(--color-primary);
+}
+
+.component.modal {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+
+.component.text {
+  color: var(--color-text);
+}
+
+.component.number {
+  color: var(--color-text);
 }
 
 .component.radio label {
@@ -112,11 +218,105 @@ table td {
   padding: 0 2px;
 }
 
+.component.input,
+.component.textarea {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  outline: none;
+}
+
+.component.input:focus,
+.component.textarea:focus {
+  border-color: var(--color-primary);
+}
+
+.component.select {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
+.component.select .dropdown,
+.component.select .op-list {
+  background-color: var(--color-bg);
+}
+
+.component.radio label,
+.component.checkbox label {
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.component.radio label:hover,
+.component.checkbox label:hover {
+  color: var(--color-primary);
+}
+
+.component.radio input[type="radio"],
+.component.checkbox input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.component.radio input[type="radio"] {
+  border-radius: 50%;
+}
+
+.component.checkbox input[type="checkbox"] {
+  border-radius: 2px;
+}
+
+.component.radio input[type="radio"]:checked {
+  border-color: var(--color-primary);
+  background-color: var(--color-bg);
+}
+
+.component.radio input[type="radio"]:checked::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--color-primary);
+  transform: translate(-50%, -50%);
+}
+
+.component.checkbox input[type="checkbox"]:checked {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.component.checkbox input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--color-bg);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.component.line {
+  border-color: var(--color-border);
+}
+
 .menu {
   background-color: transparent;
 }
 
-button{
+button {
   color: inherit;
   font-family: inherit;
   font-size: inherit;

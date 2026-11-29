@@ -1,9 +1,13 @@
-import Pickerable from "./Pickerable.js";
 import Base from "./Base.js";
+import Pickerable from "./Pickerable.js";
 
 export default class DatePicker extends Pickerable(Base) {
-  get _placeholder() { return "请选择日期"; }
-  get _iconHtml() { return "📅"; }
+  get _placeholder() {
+    return "请选择日期";
+  }
+  get _iconHtml() {
+    return "📅";
+  }
 
   _afterRefreshValue() {
     const today = this.value ? this.parseDate(this.value) : new Date();
@@ -25,8 +29,8 @@ export default class DatePicker extends Pickerable(Base) {
     Object.assign(this.picker.style, {
       position: "absolute",
       width: "230px",
-      backgroundColor: "white",
-      border: "1px solid #ccc",
+      backgroundColor: "var(--color-bg)",
+      border: "1px solid var(--color-gray-ccc)",
       borderRadius: "4px",
       boxShadow: "0 2px 10px rgba(0,0,0,0.1)",
       zIndex: "1000",
@@ -46,10 +50,22 @@ export default class DatePicker extends Pickerable(Base) {
     this.monthText.style.fontWeight = "bold";
     header.append(
       this.createBtn("&lt;&lt;", () => this.year--),
-      this.createBtn("&lt;", () => { this.month--; if (this.month < 0) { this.month = 11; this.year--; } }),
+      this.createBtn("&lt;", () => {
+        this.month--;
+        if (this.month < 0) {
+          this.month = 11;
+          this.year--;
+        }
+      }),
       this.monthText,
-      this.createBtn("&gt;", () => { this.month++; if (this.month > 11) { this.month = 0; this.year++; } }),
-      this.createBtn("&gt;&gt;", () => this.year++)
+      this.createBtn("&gt;", () => {
+        this.month++;
+        if (this.month > 11) {
+          this.month = 0;
+          this.year++;
+        }
+      }),
+      this.createBtn("&gt;&gt;", () => this.year++),
     );
 
     const weekdays = document.createElement("div");
@@ -63,6 +79,9 @@ export default class DatePicker extends Pickerable(Base) {
     ["日", "一", "二", "三", "四", "五", "六"].forEach((day) => {
       const dayEl = document.createElement("div");
       dayEl.textContent = day;
+      Object.assign(dayEl.style, {
+        color: "var(--color-text-secondary)",
+      });
       weekdays.appendChild(dayEl);
     });
 
@@ -100,7 +119,12 @@ export default class DatePicker extends Pickerable(Base) {
     for (let i = firstDayOfWeek - 1; i >= 0; i--) {
       const dateEl = document.createElement("div");
       dateEl.textContent = prevMonthLastDay - i;
-      Object.assign(dateEl.style, { padding: "5px", textAlign: "center", color: "#ccc", cursor: "default" });
+      Object.assign(dateEl.style, {
+        padding: "5px",
+        textAlign: "center",
+        color: "var(--color-gray-ccc)",
+        cursor: "default",
+      });
       this.dateGrid.appendChild(dateEl);
     }
 
@@ -108,11 +132,24 @@ export default class DatePicker extends Pickerable(Base) {
     for (let i = 1; i <= lastDay.getDate(); i++) {
       const dateEl = document.createElement("div");
       dateEl.textContent = i;
-      Object.assign(dateEl.style, { padding: "5px", textAlign: "center", cursor: "pointer", borderRadius: "4px" });
+      Object.assign(dateEl.style, {
+        padding: "5px",
+        textAlign: "center",
+        cursor: "pointer",
+        borderRadius: "4px",
+        color: "var(--color-text)",
+      });
 
-      const isSelected = this.year === sldDate.getFullYear() && this.month === sldDate.getMonth() && i === sldDate.getDate();
+      const isSelected =
+        this.year === sldDate.getFullYear() &&
+        this.month === sldDate.getMonth() &&
+        i === sldDate.getDate();
       if (isSelected) {
-        Object.assign(dateEl.style, { backgroundColor: "#1890ff", color: "white", fontWeight: "bold" });
+        Object.assign(dateEl.style, {
+          backgroundColor: "var(--color-primary)",
+          color: "var(--color-bg)",
+          fontWeight: "bold",
+        });
       }
 
       dateEl.addEventListener("click", (e) => {
@@ -127,7 +164,12 @@ export default class DatePicker extends Pickerable(Base) {
     for (let i = 1; i <= remainingCells; i++) {
       const dateEl = document.createElement("div");
       dateEl.textContent = i;
-      Object.assign(dateEl.style, { padding: "5px", textAlign: "center", color: "#ccc", cursor: "default" });
+      Object.assign(dateEl.style, {
+        padding: "5px",
+        textAlign: "center",
+        color: "var(--color-gray-ccc)",
+        cursor: "default",
+      });
       this.dateGrid.appendChild(dateEl);
     }
   }
@@ -137,14 +179,24 @@ export default class DatePicker extends Pickerable(Base) {
     const year = date.getFullYear();
     const month = date.getMonth() + 1;
     const day = date.getDate();
-    format = format.replace(/yyyy/g, year).replace(/yy/g, String(year).slice(-2));
-    format = format.replace(/MM/g, String(month).padStart(2, "0")).replace(/M/g, month);
-    format = format.replace(/dd/g, String(day).padStart(2, "0")).replace(/d/g, day);
+    format = format
+      .replace(/yyyy/g, year)
+      .replace(/yy/g, String(year).slice(-2));
+    format = format
+      .replace(/MM/g, String(month).padStart(2, "0"))
+      .replace(/M/g, month);
+    format = format
+      .replace(/dd/g, String(day).padStart(2, "0"))
+      .replace(/d/g, day);
     return format;
   }
 
   parseDate(dateString) {
     const digits = dateString.replace(/[^0-9]/g, "");
-    return new Date(parseInt(digits.substring(0, 4), 10), parseInt(digits.substring(4, 6), 10) - 1, parseInt(digits.substring(6, 8), 10));
+    return new Date(
+      parseInt(digits.substring(0, 4), 10),
+      parseInt(digits.substring(4, 6), 10) - 1,
+      parseInt(digits.substring(6, 8), 10),
+    );
   }
 }

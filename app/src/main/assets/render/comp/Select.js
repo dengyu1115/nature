@@ -52,13 +52,13 @@ export default class Select extends Base {
       textAlign: "center",
     });
     Object.assign(this.clearBtn.style, {
-      color: "#999",
+      color: "var(--color-text-placeholder)",
       cursor: "pointer",
       fontWeight: "bold",
       display: "none",
     });
     Object.assign(this.arrow.style, {
-      color: "#181717ff",
+      color: "var(--color-text-strong)",
       transform: "rotate(180deg)",
     });
     Object.assign(this.dropdown.style, {
@@ -127,8 +127,8 @@ export default class Select extends Base {
       const label = item.label;
       op.textContent = label;
       Object.assign(op.style, {
-        borderBottom: index < last ? "1px solid #f0f0f0" : "none",
-        backgroundColor: "white",
+        borderBottom: index < last ? "1px solid var(--color-border)" : "none",
+        backgroundColor: "var(--color-bg)",
       });
       if (item.disabled !== "true") {
         op.style.cursor = "pointer";
@@ -251,9 +251,9 @@ export default class Select extends Base {
       const opt = options[i];
       const op = opList[i];
       if (values.has(opt.value)) {
-        op.style.backgroundColor = "#e6f7ff";
+        op.style.backgroundColor = "var(--color-highlight)";
       } else {
-        op.style.backgroundColor = "white";
+        op.style.backgroundColor = "var(--color-bg)";
       }
     }
     const labels = options

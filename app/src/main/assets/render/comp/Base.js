@@ -1,6 +1,7 @@
 /**
  * 组件基类
  */
+
 export default class Base {
   constructor(props, styles, events, data) {
     this.props = props || {};
@@ -28,9 +29,12 @@ export default class Base {
 
   // 应用通用属性
   setProps(element, props) {
-    // 处理className
     if (props.className) {
       element.className = props.className;
+    }
+    if (!element.className || element.className === "") {
+      const tag = element.tagName.toLowerCase();
+      element.className = "component " + tag;
     }
     // 处理ID
     if (props.id) {

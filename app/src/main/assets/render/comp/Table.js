@@ -156,7 +156,7 @@ export default class Table extends Base {
    */
   setCellBorderStyle(cell, styles, firstRow, firstCol, prop) {
     const style = styles["border" + prop];
-    if (style) {
+    if (style !== undefined) {
       if (firstRow) {
         cell.style["borderTop" + prop] = style;
       }

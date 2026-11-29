@@ -1,10 +1,10 @@
-export default class ChartBase {
+﻿export default class ChartBase {
   constructor(canvas, config) {
+    if (!window.__chartInstances) window.__chartInstances = [];
+    window.__chartInstances.push(this);
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
-    // 获取设备像素比，默认为1
     this.dpr = window.devicePixelRatio || 1;
-    // 调整canvas尺寸以适应DPR
     canvas.width = canvas.width * this.dpr;
     canvas.height = canvas.height * this.dpr;
     this.config = {
@@ -13,19 +13,39 @@ export default class ChartBase {
       transX: 0,
       ...config,
     };
+    this.theme = this.getThemeColors();
     this.isDragging = false;
     this.lastMouseX = 0;
     this.hoverData = null;
     this.mouseX = 0;
     this.mouseY = 0;
-    // Pointer事件相关属性
-    this.pointers = new Map(); // 存储所有活动的指针
+    this.pointers = new Map();
     this.initialPinchDistance = 0;
     this.initialScale = 1;
     this.initialTransX = 0;
     canvas.style.touchAction = "none";
-    // 初始化隐藏的图例项集合（只记录隐藏的项）
     this.hiddenLegendItems = new Set();
+  }
+
+  getThemeColors() {
+    const s = getComputedStyle(document.documentElement);
+    const g = (name, def) => (s.getPropertyValue(name) || def).trim() || def;
+    return {
+      text: g("--color-text", "#333"),
+      textSecondary: g("--color-text-secondary", "#555"),
+      textPlaceholder: g("--color-text-placeholder", "#999"),
+      border: g("--color-border", "#ccc"),
+      grayCcc: g("--color-gray-ccc", "#ccc"),
+      gray666: g("--color-gray-666", "#666"),
+      grid: g("--color-border", "#eee"),
+      bg: g("--color-bg", "#ffffff"),
+      bgSoft: g("--color-bg-soft", "#f5f5f5"),
+    };
+  }
+
+  refreshTheme() {
+    this.theme = this.getThemeColors();
+    this.draw();
   }
 
   initTransX() {
@@ -47,8 +67,8 @@ export default class ChartBase {
     const ctx = this.ctx;
     ctx.textAlign = "start";
     ctx.textBaseline = "alphabetic";
-    ctx.fillStyle = "#000";
-    ctx.strokeStyle = "#000";
+    ctx.fillStyle = this.theme.text;
+    ctx.strokeStyle = this.theme.text;
     ctx.lineWidth = 1;
     ctx.globalAlpha = 1;
     ctx.setLineDash([]);
@@ -110,7 +130,7 @@ export default class ChartBase {
         item.drawIcon(itemX, itemY);
       }
       // 绘制文本
-      this.ctx.fillStyle = item.visible !== false ? "#000" : "#999";
+      this.ctx.fillStyle = item.visible !== false ? this.theme.text : this.theme.textPlaceholder;
       this.ctx.textAlign = "left";
       this.ctx.textBaseline = "middle";
       this.ctx.fillText(item.name, itemX + 12 * this.dpr, itemY);
@@ -146,10 +166,10 @@ export default class ChartBase {
   }
 
   // 通用方法：绘制水平网格线
-  drawHorizontalGridlines(y, height, count, strokeStyle = "#eee") {
+  drawHorizontalGridlines(y, height, count, strokeStyle = null) {
     const { x, width } = this.chartArea;
     this.ctx.beginPath();
-    this.ctx.strokeStyle = strokeStyle;
+    this.ctx.strokeStyle = strokeStyle || this.theme.grid;
     this.ctx.lineWidth = 1 * this.dpr;
     for (let i = 0; i <= count; i++) {
       const yi = y + height - (i * height) / count;
@@ -160,18 +180,22 @@ export default class ChartBase {
   }
 
   // 通用方法：绘制垂直网格线
-  drawVerticalGridlines(getXi, getY, strokeStyle = "#eee") {
-    const { scale } = this.config;
+  drawVerticalGridlines(getXi, getY, strokeStyle = null) {
+    const { scale, spacing } = this.config;
     const { start, end } = this.dataRangeIndices;
+    const pointPixel = spacing * scale;
+    this.ctx.font = 12 * this.dpr + "px Arial";
+    const sampleLabel = this.config.labels
+      ? this.config.labels.reduce((m, l) => Math.max(m, this.ctx.measureText(l || "").width), 0)
+      : 48 * this.dpr;
+    const step = Math.max(1, Math.ceil((sampleLabel + 10 * this.dpr) / pointPixel));
     this.ctx.beginPath();
-    this.ctx.strokeStyle = strokeStyle;
+    this.ctx.strokeStyle = strokeStyle || this.theme.grid;
     this.ctx.lineWidth = 1 * this.dpr;
     for (let i = start; i <= end; i++) {
-      // 只绘制每隔一定间隔的网格线以避免过于密集
-      if (i % Math.max(1, Math.floor(10 / scale)) === 0) {
+      if (i % step === 0) {
         const xi = getXi(i);
         const yi = getY(i);
-        // 网格线
         this.ctx.moveTo(xi, yi.start);
         this.ctx.lineTo(xi, yi.end);
       }
@@ -180,9 +204,9 @@ export default class ChartBase {
   }
 
   // 通用方法：绘制坐标轴
-  drawAxisLine(x1, y1, x2, y2, strokeStyle = "#333") {
+  drawAxisLine(x1, y1, x2, y2, strokeStyle = null) {
     this.ctx.beginPath();
-    this.ctx.strokeStyle = strokeStyle;
+    this.ctx.strokeStyle = strokeStyle || this.theme.border;
     this.ctx.lineWidth = 1 * this.dpr;
     this.ctx.moveTo(x1, y1);
     this.ctx.lineTo(x2, y2);
@@ -190,8 +214,8 @@ export default class ChartBase {
   }
 
   // 通用方法：绘制坐标轴标签
-  drawAxisLabel(x, y, text, textAlign = "center", fillStyle = "#333") {
-    this.ctx.fillStyle = fillStyle;
+  drawAxisLabel(x, y, text, textAlign = "center", fillStyle = null) {
+    this.ctx.fillStyle = fillStyle || this.theme.text;
     this.ctx.textAlign = textAlign;
     this.ctx.fillText(text, x, y);
   }
@@ -230,7 +254,7 @@ export default class ChartBase {
       const rect = this.canvas.getBoundingClientRect();
       const xi = (event.clientX - rect.left) * this.dpr;
       this.config.transX = xi - (xi - this.config.transX) * zoom;
-      this.config.scale *= zoom;
+      this.config.scale = Math.max(0.2, Math.min(8, this.config.scale * zoom));
       this.constrainTranslation();
       this.draw();
     });
@@ -326,7 +350,7 @@ export default class ChartBase {
         const centerX = (pointers[0].clientX + pointers[1].clientX) / 2;
         const rect = this.canvas.getBoundingClientRect();
         const canvasCenterX = centerX - rect.left * this.dpr;
-        this.config.scale = this.initialScale * scale;
+        this.config.scale = Math.max(0.2, Math.min(8, this.initialScale * scale));
         this.config.transX =
           canvasCenterX - (canvasCenterX - this.initialTransX) * scale;
         this.constrainTranslation();
@@ -409,8 +433,8 @@ export default class ChartBase {
     const x = this.mouseX;
     const y = this.mouseY - 10 * this.dpr;
     // 绘制提示框背景
-    this.ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
-    this.ctx.strokeStyle = "#ccc";
+    this.ctx.fillStyle = this.theme.bg;
+    this.ctx.strokeStyle = this.theme.border;
     this.ctx.lineWidth = 1;
     const labelWidth = this.ctx.measureText(label).width;
     let maxSeriesWidth = 0;
@@ -443,7 +467,7 @@ export default class ChartBase {
     this.ctx.fillRect(tooltipX - boxWidth / 2, tooltipY, boxWidth, boxHeight);
     this.ctx.strokeRect(tooltipX - boxWidth / 2, tooltipY, boxWidth, boxHeight);
     // 绘制标签
-    this.ctx.fillStyle = "#333";
+    this.ctx.fillStyle = this.theme.text;
     this.ctx.textAlign = "center";
     this.ctx.textBaseline = "middle";
     this.ctx.fillText(label, tooltipX, tooltipY + padding + 10 * this.dpr);
@@ -462,7 +486,7 @@ export default class ChartBase {
         12 * this.dpr,
         12 * this.dpr
       );
-      this.ctx.fillStyle = "#333";
+      this.ctx.fillStyle = this.theme.text;
       this.ctx.textAlign = "left";
       this.ctx.fillText(
         point.seriesName,
@@ -481,7 +505,7 @@ export default class ChartBase {
   }
 
   // 通用方法：绘制图例外框（隐藏状态）
-  drawLegendBorder(x, y, width, height, strokeStyle = "#999") {
+  drawLegendBorder(x, y, width, height, strokeStyle = this.theme.textPlaceholder) {
     this.ctx.strokeStyle = strokeStyle;
     this.ctx.strokeRect(x, y, width, height);
   }
@@ -512,7 +536,7 @@ export default class ChartBase {
   }
 
   // 通用方法：绘制标题
-  drawTitle(title, x, y, fillStyle = "#333") {
+  drawTitle(title, x, y, fillStyle = this.theme.text) {
     if (!title) return;
     this.ctx.fillStyle = fillStyle;
     this.ctx.textAlign = "center";

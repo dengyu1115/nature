@@ -14,6 +14,105 @@
           height: 100vh;
         }
     </style>
+    <script>
+        const THEMES = {
+          light: {
+            "--color-primary": "#1890ff",
+            "--color-primary-hover": "#40a9ff",
+            "--color-primary-bg": "#e6f7ff",
+            "--color-success": "#52c41a",
+            "--color-success-hover": "#73d13d",
+            "--color-danger": "#ff4d4f",
+            "--color-danger-hover": "#ff7875",
+            "--color-border": "#d9d9d9",
+            "--color-bg": "#ffffff",
+            "--color-bg-soft": "#f5f5f5",
+            "--color-text": "#333333",
+            "--color-text-secondary": "#555555",
+            "--color-text-strong": "#181717",
+            "--color-text-placeholder": "#999999",
+            "--color-gray-ccc": "#cccccc",
+            "--color-gray-666": "#666666",
+            "--color-highlight": "#e6f7ff",
+            "--color-scrollbar": "#d2def7",
+            "--color-tab-active": "#007bff",
+            "--color-tab-border": "#f4f5f7",
+          },
+          dark: {
+            "--color-primary": "#40a9ff",
+            "--color-primary-hover": "#66b2ff",
+            "--color-primary-bg": "#1a3a5c",
+            "--color-success": "#49d36d",
+            "--color-success-hover": "#6edb8c",
+            "--color-danger": "#ff7875",
+            "--color-danger-hover": "#ffa39e",
+            "--color-border": "#434343",
+            "--color-bg": "#1e1e1e",
+            "--color-bg-soft": "#2d2d2d",
+            "--color-text": "#e0e0e0",
+            "--color-text-secondary": "#aaaaaa",
+            "--color-text-strong": "#ffffff",
+            "--color-text-placeholder": "#777777",
+            "--color-gray-ccc": "#555555",
+            "--color-gray-666": "#888888",
+            "--color-highlight": "#1a3a5c",
+            "--color-scrollbar": "#555555",
+            "--color-tab-active": "#40a9ff",
+            "--color-tab-border": "#3a3a3a",
+          },
+          eye: {
+            "--color-primary": "#3a7a3a",
+            "--color-primary-hover": "#4d9e4d",
+            "--color-primary-bg": "#e8f0e0",
+            "--color-success": "#4a7a2a",
+            "--color-success-hover": "#6b9e3d",
+            "--color-danger": "#c0392b",
+            "--color-danger-hover": "#e74c3c",
+            "--color-border": "#c8c0a8",
+            "--color-bg": "#f5f0e1",
+            "--color-bg-soft": "#ebe5d3",
+            "--color-text": "#2c3e2c",
+            "--color-text-secondary": "#4a5a4a",
+            "--color-text-strong": "#2c3e2c",
+            "--color-text-placeholder": "#8b8570",
+            "--color-gray-ccc": "#b8b098",
+            "--color-gray-666": "#6a6250",
+            "--color-highlight": "#d8e8cc",
+            "--color-scrollbar": "#c0b898",
+            "--color-tab-active": "#3a7a3a",
+            "--color-tab-border": "#d8d0b8",
+          },
+        };
+
+        function applyTheme(themeName) {
+          const vars = THEMES[themeName] || THEMES.light;
+          const root = document.documentElement;
+          Object.entries(vars).forEach(([k, v]) => root.style.setProperty(k, v));
+          localStorage.setItem("app_theme", themeName);
+          if (window.__chartInstances) {
+            window.__chartInstances.forEach((c) => c.refreshTheme());
+          }
+        }
+
+        function applyFont(font) {
+          document.documentElement.style.setProperty("--font-family", font);
+          localStorage.setItem("app_font", font);
+        }
+
+        function applyFontSize(size) {
+          document.documentElement.style.setProperty("--font-size-base", size + "px");
+          localStorage.setItem("app_font_size", size);
+        }
+
+        window.applyTheme = applyTheme;
+        window.applyFont = applyFont;
+        window.applyFontSize = applyFontSize;
+        window.THEMES = THEMES;
+
+        applyTheme(localStorage.getItem("app_theme") || "light");
+        applyFont(localStorage.getItem("app_font") || '"Microsoft YaHei", sans-serif');
+        applyFontSize(parseInt(localStorage.getItem("app_font_size")) || 14);
+    </script>
 </head>
 <body></body>
 </html>

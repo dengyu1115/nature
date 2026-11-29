@@ -6,15 +6,23 @@ export default class KlineChart extends ChartBase {
     this.config.colors = {
       rising: "#ff0000",
       falling: "#00ff00",
-      share: "#999999",
+      share: this.theme.textPlaceholder,
       amount: "#0000ff",
-      axis: "#333",
-      grid: "#eee",
-      hidden: "#999",
+      axis: this.theme.text,
+      grid: this.theme.grid,
+      hidden: this.theme.textPlaceholder,
     };
     config.maList.forEach((i) => {
       this.config.colors[i.key] = i.color;
     });
+  }
+
+  refreshTheme() {
+    super.refreshTheme();
+    this.config.colors.share = this.theme.textPlaceholder;
+    this.config.colors.axis = this.theme.text;
+    this.config.colors.grid = this.theme.grid;
+    this.config.colors.hidden = this.theme.textPlaceholder;
   }
 
   // 初始化图表

@@ -1,4 +1,4 @@
-import ChartBase from "./ChartBase.js";
+﻿import ChartBase from "./ChartBase.js";
 
 export default class LineChart extends ChartBase {
   constructor(canvas, config) {
@@ -181,11 +181,21 @@ export default class LineChart extends ChartBase {
   }
 
   drawAxisLabels(yAxisRanges) {
-    const { labels, scale } = this.config;
+    const { labels, scale, spacing } = this.config;
     const { x, y, width, height } = this.chartArea;
     const { start, end } = this.dataRangeIndices;
+    const pointPixel = spacing * scale;
+    let labelStep = 1;
+    if (labels && labels.length > 0) {
+      this.ctx.font = 12 * this.dpr + "px Arial";
+      const maxLabelWidth = labels.reduce(
+        (m, l) => Math.max(m, this.ctx.measureText(l || "").width),
+        0
+      );
+      labelStep = Math.max(1, Math.ceil((maxLabelWidth + 10 * this.dpr) / pointPixel));
+    }
     for (let i = start; i <= end; i++) {
-      if (i % Math.max(1, Math.floor(5 / scale)) === 0) {
+      if (i % labelStep === 0) {
         const xi = this.calcDatumIndex(i);
         const yi = y + height + 20 * this.dpr;
         super.drawAxisLabel(xi, yi, labels[i] || "");
@@ -310,7 +320,7 @@ export default class LineChart extends ChartBase {
     const { y, height } = this.chartArea;
     const markerSize = (series.markerSize || 12) * this.dpr;
     this.ctx.fillStyle = series.color;
-    this.ctx.strokeStyle = "rgba(255,255,255,0.9)";
+    this.ctx.strokeStyle = this.theme.bg;
     this.ctx.lineWidth = 1.5 * this.dpr;
 
     for (let i = start; i <= end; i++) {
@@ -390,7 +400,7 @@ export default class LineChart extends ChartBase {
               itemY,
               itemX + 10 * this.dpr,
               itemY,
-              super.isLegendItemVisible(index) ? series.color : "#999"
+              super.isLegendItemVisible(index) ? series.color : this.theme.textPlaceholder
             );
             if (super.isLegendItemVisible(index)) {
               this.drawLegendCircle(
@@ -400,12 +410,12 @@ export default class LineChart extends ChartBase {
                 series.color
               );
             } else {
-              this.drawLegendCircle(
+                this.drawLegendCircle(
                 itemX + 5 * this.dpr,
                 itemY,
                 2 * this.dpr,
                 null,
-                "#999"
+                this.theme.textPlaceholder
               );
             }
           } else if (series.type === "area") {
@@ -433,8 +443,8 @@ export default class LineChart extends ChartBase {
               );
             }
           } else if (series.type === "scatter") {
-            this.ctx.fillStyle = super.isLegendItemVisible(index) ? series.color : "#999";
-            this.ctx.strokeStyle = super.isLegendItemVisible(index) ? "#fff" : "#999";
+            this.ctx.fillStyle = super.isLegendItemVisible(index) ? series.color : this.theme.textPlaceholder;
+            this.ctx.strokeStyle = super.isLegendItemVisible(index) ? "#fff" : this.theme.textPlaceholder;
             this.ctx.lineWidth = 1 * this.dpr;
             const cx = itemX + 5 * this.dpr;
             const cy = itemY;
