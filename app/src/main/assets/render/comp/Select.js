@@ -64,9 +64,9 @@ export default class Select extends Base {
     Object.assign(this.dropdown.style, {
       position: "fixed",
       width: this.styles.width,
-      transform: `translateX(-${this.styles.borderWidth})`,
+      transform: `translateX(-${this.styles.borderWidth || "1px"})`,
       overflowY: "auto",
-      border: `1px solid ${this.styles.borderColor}`,
+      border: `${this.styles.borderWidth || "1px"} ${this.styles.borderStyle || "solid"} ${this.styles.borderColor || "var(--color-border)"}`,
       borderTop: "none",
       maxHeight: "100px",
       borderRadius: "0 0 4px 4px",

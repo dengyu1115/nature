@@ -32,7 +32,7 @@ export default class TimePicker extends Pickerable(Base) {
       position: "absolute",
       width: "250px",
       backgroundColor: "var(--color-bg)",
-      border: "1px solid var(--color-gray-ccc)",
+      border: "1px solid var(--color-border)",
       borderRadius: "4px",
       boxShadow: "0 2px 10px rgba(0,0,0,0.1)",
       zIndex: "1000",
@@ -120,7 +120,7 @@ export default class TimePicker extends Pickerable(Base) {
     Object.assign(upBtn.style, {
       width: "24px",
       height: "24px",
-      border: "1px solid var(--color-gray-ccc)",
+      border: "1px solid var(--color-border)",
       backgroundColor: "var(--color-bg-soft)",
       cursor: "pointer",
     });
@@ -130,7 +130,7 @@ export default class TimePicker extends Pickerable(Base) {
     Object.assign(downBtn.style, {
       width: "24px",
       height: "24px",
-      border: "1px solid var(--color-gray-ccc)",
+      border: "1px solid var(--color-border)",
       backgroundColor: "var(--color-bg-soft)",
       cursor: "pointer",
     });

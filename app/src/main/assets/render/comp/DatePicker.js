@@ -30,7 +30,7 @@ export default class DatePicker extends Pickerable(Base) {
       position: "absolute",
       width: "230px",
       backgroundColor: "var(--color-bg)",
-      border: "1px solid var(--color-gray-ccc)",
+      border: "1px solid var(--color-border)",
       borderRadius: "4px",
       boxShadow: "0 2px 10px rgba(0,0,0,0.1)",
       zIndex: "1000",

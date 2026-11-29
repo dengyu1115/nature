@@ -78,7 +78,7 @@ export default (BaseClass) =>
         height: "100%",
         backgroundColor: "var(--color-bg)",
         color: "var(--color-text)",
-        border: "1px solid var(--color-border)",
+        border: "none",
         outline: "none",
         padding: "0 5px",
         boxSizing: "border-box",

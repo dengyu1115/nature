@@ -231,9 +231,12 @@ table td {
   border-color: var(--color-primary);
 }
 
-.component.select {
+.component.select,
+.component.date,
+.component.time {
   background-color: var(--color-bg);
   color: var(--color-text);
+  border-color: var(--color-border);
 }
 
 .component.select .dropdown,
