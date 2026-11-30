@@ -238,6 +238,7 @@ table td {
   background-color: var(--color-bg);
   color: var(--color-text);
   border-color: var(--color-border);
+  overflow: hidden;
 }
 
 .component.select .dropdown,

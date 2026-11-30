@@ -24,7 +24,6 @@ export default (BaseClass) =>
       Object.assign(element.style, {
         display: "flex",
         flexDirection: "row",
-        overflow: "visible",
       });
       if (this.events.change) {
         try {
