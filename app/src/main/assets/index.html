@@ -84,11 +84,20 @@
           },
         };
 
-        function applyTheme(themeName) {
-          const vars = THEMES[themeName] || THEMES.light;
+        function applyTheme(themeOrVars) {
+          let vars, name;
+          if (typeof themeOrVars === "string") {
+            name = themeOrVars;
+            vars = THEMES[themeOrVars] || THEMES.light;
+          } else {
+            name = "custom";
+            vars = themeOrVars;
+            localStorage.setItem("app_theme_custom", JSON.stringify(vars));
+            THEMES.custom = vars;
+          }
           const root = document.documentElement;
           Object.entries(vars).forEach(([k, v]) => root.style.setProperty(k, v));
-          localStorage.setItem("app_theme", themeName);
+          localStorage.setItem("app_theme", name);
           if (window.__chartInstances) {
             window.__chartInstances.forEach((c) => c.refreshTheme());
           }
@@ -109,7 +118,11 @@
         window.applyFontSize = applyFontSize;
         window.THEMES = THEMES;
 
-        applyTheme(localStorage.getItem("app_theme") || "light");
+        const saved = localStorage.getItem("app_theme");
+        if (saved === "custom") {
+          try { THEMES.custom = JSON.parse(localStorage.getItem("app_theme_custom")); } catch (e) {}
+        }
+        applyTheme(saved || "light");
         applyFont(localStorage.getItem("app_font") || '"Microsoft YaHei", sans-serif');
         applyFontSize(parseInt(localStorage.getItem("app_font_size")) || 14);
     </script>

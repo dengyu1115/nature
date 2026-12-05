@@ -18,6 +18,7 @@ import Tree from "./comp/Tree.js";
 import Modal from "./comp/Modal.js";
 import DatePicker from "./comp/DatePicker.js";
 import TimePicker from "./comp/TimePicker.js";
+import ColorPicker from "./comp/ColorPicker.js";
 import TextUtil from "../util/TextUtil.js";
 
 const COMP_MAP = {
@@ -40,6 +41,7 @@ const COMP_MAP = {
   klinechart: KlineChart,
   tabheader: TabHeader,
   tabbody: TabBody,
+  colorpicker: ColorPicker,
 };
 
 // DSL解析器
