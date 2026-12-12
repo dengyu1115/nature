@@ -3,7 +3,10 @@ import Base from "./Base.js";
 import Bindable from "./Bindable.js";
 import Showable from "./Showable.js";
 
-export default class Button extends Bindable(Showable(Base)) {
+export default class Button extends Bindable(Showable(Base), {
+  disabled: { type: "bool" },
+  text: { type: "prop", domProp: "textContent", defaultValue: "按钮" },
+}) {
   render() {
     const element = this.createElement("button");
     this.element = element;
@@ -12,14 +15,6 @@ export default class Button extends Bindable(Showable(Base)) {
     this.refreshShow();
     this.refreshText();
     return element;
-  }
-
-  refreshDisabled() {
-    this.refreshBoolProp("disabled");
-  }
-
-  refreshText() {
-    this.refreshProp("text", "textContent", "按钮");
   }
 
   setClickEvent() {

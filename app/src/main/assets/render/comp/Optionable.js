@@ -1,7 +1,8 @@
 import EventUtil from "../../util/EventUtil.js";
+import OptionsMixin from "./OptionsMixin.js";
 
 export default (BaseClass) =>
-  class extends BaseClass {
+  class extends OptionsMixin(BaseClass) {
     get _inputType() {
       throw new Error("Must implement _inputType");
     }
@@ -16,26 +17,12 @@ export default (BaseClass) =>
       throw new Error("Must implement _isChecked()");
     }
 
-    refreshOptions() {
-      this.updateOptions();
-      this.buildOptions();
-      this.refreshValue();
-    }
-
-    refreshValue() {
-      this.updateValue();
-      this.updateUI();
-    }
-
-    updateOptions() {
-      this.options = this._read(this.data.options, this.props.options || []);
-    }
-
     updateValue() {
       this.value = this._read(this.data.value, this._defaultValue);
     }
 
     buildOptions() {
+      this.changeFunc = EventUtil.compileAsync(this.events?.change);
       this.container.innerHTML = "";
       this.inputs = [];
       this.options.forEach((option) => {
@@ -52,10 +39,7 @@ export default (BaseClass) =>
           this._getValue();
           this._write(this.data.value, this.value);
           this.updateUI();
-          if (this.events?.change) {
-            const func = EventUtil.compileAsync(this.events.change);
-            func?.call(this);
-          }
+          this.changeFunc?.call(this);
         });
         label.appendChild(input);
         label.appendChild(document.createTextNode(option.label));

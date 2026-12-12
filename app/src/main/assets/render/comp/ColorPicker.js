@@ -2,6 +2,7 @@ import EventUtil from "../../util/EventUtil.js";
 import Base from "./Base.js";
 import Bindable from "./Bindable.js";
 import Showable from "./Showable.js";
+import ColorUtil from "../../util/ColorUtil.js";
 
 const PAD = 6;
 const SV_SIZE = 150;
@@ -50,7 +51,7 @@ export default class ColorPicker extends Bindable(Showable(Base)) {
     });
     this.textInput.addEventListener("change", () => {
       let v = this.textInput.value.trim();
-      if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+      if (ColorUtil.isHex(v)) {
         this._setHex(v);
       } else {
         this.textInput.value = this.value || "";
@@ -94,7 +95,7 @@ export default class ColorPicker extends Bindable(Showable(Base)) {
   }
 
   _openPanel() {
-    if (!this._hsv) this._hsv = this._hexToHsv(this.value || "#ff0000");
+    if (!this._hsv) this._hsv = ColorUtil.hexToHsv(this.value || "#ff0000");
 
     const panel = this.createElement("div");
     this.panel = panel;
@@ -191,7 +192,7 @@ export default class ColorPicker extends Bindable(Showable(Base)) {
     const grad = ctx.createLinearGradient(0, 0, 0, SV_SIZE);
     for (let i = 0; i <= 6; i++) {
       const h = (i / 6) * 360;
-      grad.addColorStop(i / 6, this._hsvToHex(h, 100, 100));
+      grad.addColorStop(i / 6, ColorUtil.hsvToHex(h, 100, 100));
     }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, HUE_BAR_W, SV_SIZE);
@@ -214,7 +215,7 @@ export default class ColorPicker extends Bindable(Showable(Base)) {
       const v = 100 - (y / SV_SIZE) * 100;
       for (let x = 0; x < SV_SIZE; x++) {
         const s = (x / SV_SIZE) * 100;
-        const [r, g, b] = this._hsvToRgb(h, s, v);
+        const [r, g, b] = ColorUtil.hsvToRgb(h, s, v);
         const idx = (y * SV_SIZE + x) * 4;
         img.data[idx] = r;
         img.data[idx + 1] = g;
@@ -288,7 +289,7 @@ export default class ColorPicker extends Bindable(Showable(Base)) {
   }
 
   _onColorChange() {
-    const hex = this._hsvToHex(this._hsv.h, this._hsv.s, this._hsv.v);
+    const hex = ColorUtil.hsvToHex(this._hsv.h, this._hsv.s, this._hsv.v);
     this._applyHex(hex);
     this._drawHue();
     this._drawSv();
@@ -303,7 +304,7 @@ export default class ColorPicker extends Bindable(Showable(Base)) {
   }
 
   _setHex(hex) {
-    this._hsv = this._hexToHsv(hex);
+    this._hsv = ColorUtil.hexToHsv(hex);
     this._applyHex(hex);
     if (this.panel) {
       this._drawHue();
@@ -324,59 +325,10 @@ export default class ColorPicker extends Bindable(Showable(Base)) {
 
   refreshValue() {
     this.value = this._read(this.data.value);
-    if (this.value && /^#[0-9a-fA-F]{6}$/.test(this.value)) {
+    if (ColorUtil.isHex(this.value)) {
       this.swatch.style.background = this.value;
       this.textInput.value = this.value;
-      this._hsv = this._hexToHsv(this.value);
+      this._hsv = ColorUtil.hexToHsv(this.value);
     }
-  }
-
-  _hsvToRgb(h, s, v) {
-    s /= 100;
-    v /= 100;
-    const c = v * s;
-    const hh = (h % 360) / 60;
-    const x = c * (1 - Math.abs((hh % 2) - 1));
-    let r = 0, g = 0, b = 0;
-    if (hh >= 0 && hh < 1) { r = c; g = x; b = 0; }
-    else if (hh < 2) { r = x; g = c; b = 0; }
-    else if (hh < 3) { r = 0; g = c; b = x; }
-    else if (hh < 4) { r = 0; g = x; b = c; }
-    else if (hh < 5) { r = x; g = 0; b = c; }
-    else { r = c; g = 0; b = x; }
-    const m = v - c;
-    return [
-      Math.round((r + m) * 255),
-      Math.round((g + m) * 255),
-      Math.round((b + m) * 255),
-    ];
-  }
-
-  _hsvToHex(h, s, v) {
-    const [r, g, b] = this._hsvToRgb(h, s, v);
-    return "#" + [r, g, b].map((c) => c.toString(16).padStart(2, "0")).join("");
-  }
-
-  _hexToHsv(hex) {
-    if (!hex || !/^#[0-9a-fA-F]{6}$/.test(hex)) {
-      return { h: 0, s: 0, v: 100 };
-    }
-    const r = parseInt(hex.slice(1, 3), 16) / 255;
-    const g = parseInt(hex.slice(3, 5), 16) / 255;
-    const b = parseInt(hex.slice(5, 7), 16) / 255;
-    const max = Math.max(r, g, b);
-    const min = Math.min(r, g, b);
-    const d = max - min;
-    let h = 0;
-    if (d !== 0) {
-      if (max === r) h = ((g - b) / d) % 6;
-      else if (max === g) h = (b - r) / d + 2;
-      else h = (r - g) / d + 4;
-      h *= 60;
-      if (h < 0) h += 360;
-    }
-    const s = max === 0 ? 0 : (d / max) * 100;
-    const v = max * 100;
-    return { h, s, v };
   }
 }

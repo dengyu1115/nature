@@ -1,7 +1,8 @@
 import EventUtil from "../../util/EventUtil.js";
 import Base from "./Base.js";
+import OptionsMixin from "./OptionsMixin.js";
 
-export default class Select extends Base {
+export default class Select extends OptionsMixin(Base) {
   get _isMultiple() {
     return this.props.multiple === "true";
   }
@@ -96,17 +97,6 @@ export default class Select extends Base {
     });
   }
 
-  refreshOptions() {
-    this.updateOptions();
-    this.buildOptions();
-    this.refreshValue();
-  }
-
-  refreshValue() {
-    this.updateValue();
-    this.updateUI();
-  }
-
   refreshReadOnly() {
     const val = this._read(this.data.readOnly);
     if (val !== undefined) {
@@ -153,11 +143,6 @@ export default class Select extends Base {
     this.isOpen = false;
     this.dropdown.style.display = "none";
     this.arrow.style.transform = "rotate(180deg)";
-  }
-
-  updateOptions() {
-    const opts = this._read(this.data.options, this.props.options || []);
-    this.options = opts || [];
   }
 
   updateValue() {

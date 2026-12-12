@@ -1,7 +1,8 @@
 import EventUtil from "../../util/EventUtil.js";
+import Showable from "./Showable.js";
 
 export default (BaseClass) =>
-  class extends BaseClass {
+  class extends Showable(BaseClass) {
     get _placeholder() {
       return "请选择";
     }
@@ -17,6 +18,9 @@ export default (BaseClass) =>
     get _iconExtra() {
       return {};
     }
+    get _showDisplay() {
+      return "flex";
+    }
 
     render() {
       const element = this.createElement("div");
@@ -31,13 +35,6 @@ export default (BaseClass) =>
       this.refreshShow();
       this.refreshValue();
       return element;
-    }
-
-    refreshShow() {
-      const show = this._read(this.data.show);
-      if (show !== undefined) {
-        this.element.style.display = show ? "flex" : "none";
-      }
     }
 
     refreshValue() {
