@@ -1,4 +1,3 @@
-import Reactive from "../../util/Reactive.js";
 import Val from "../../util/Val.js";
 import Base from "./Base.js";
 
@@ -49,9 +48,7 @@ export default class TabHeader extends Base {
    * @returns
    */
   updateActive() {
-    const path = this.data.active?.path;
-    const active = path ? Reactive.get(data, path) : this.data.active?.data;
-    this.active = active || 0;
+    this.active = this._read(this.data.active) || 0;
   }
 
   /**
@@ -67,11 +64,7 @@ export default class TabHeader extends Base {
         btn.classList.add("active");
       }
     });
-    // 如果有数据属性绑定input事件
-    const path = this.data.active?.path;
-    if (path) {
-      Reactive.set(data, path, this.active, this);
-    }
+    this._write(this.data.active, this.active);
   }
   /**
    * 设置宽度高度

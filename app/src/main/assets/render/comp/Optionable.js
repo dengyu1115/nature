@@ -1,4 +1,3 @@
-import Reactive from "../../util/Reactive.js";
 import EventUtil from "../../util/EventUtil.js";
 
 export default (BaseClass) =>
@@ -29,21 +28,11 @@ export default (BaseClass) =>
     }
 
     updateOptions() {
-      const path = this.data.options?.path;
-      if (path) {
-        this.options = Reactive.get(data, path) || [];
-      } else {
-        this.options = this.data.options?.data || this.props.options || [];
-      }
+      this.options = this._read(this.data.options, this.props.options || []);
     }
 
     updateValue() {
-      const path = this.data.value?.path;
-      if (path) {
-        this.value = Reactive.get(data, path) || this._defaultValue;
-      } else {
-        this.value = this.data.value?.data || this._defaultValue;
-      }
+      this.value = this._read(this.data.value, this._defaultValue);
     }
 
     buildOptions() {
@@ -61,10 +50,7 @@ export default (BaseClass) =>
         }
         input.addEventListener("input", () => {
           this._getValue();
-          const path = this.data.value?.path;
-          if (path) {
-            Reactive.set(data, path, this.value, this);
-          }
+          this._write(this.data.value, this.value);
           this.updateUI();
           if (this.events?.change) {
             const func = EventUtil.compileAsync(this.events.change);

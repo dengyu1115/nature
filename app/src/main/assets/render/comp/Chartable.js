@@ -1,4 +1,4 @@
-import Reactive from "../../util/Reactive.js";
+import Val from "../../util/Val.js";
 
 export default (BaseClass) =>
   class extends BaseClass {
@@ -16,16 +16,14 @@ export default (BaseClass) =>
       this.initChart();
     }
 
-    refreshSeries() {
+    refreshYIndices() {
       this.updateYIndices();
       this.updateLegends();
       this.initChart();
     }
 
-    refreshYIndices() {
-      this.updateYIndices();
-      this.updateLegends();
-      this.initChart();
+    refreshSeries() {
+      this.refreshYIndices();
     }
 
     refreshMaList() {
@@ -34,16 +32,14 @@ export default (BaseClass) =>
     }
 
     updateConfig() {
-      const path = this.data.config?.path;
-      const config = path ? Reactive.get(data, path) : this.data.config?.data;
+      const config = this._read(this.data.config);
       if (config) {
         this.config = { ...this.config, ...config };
       }
     }
 
     updateData() {
-      const path = this.data.data?.path;
-      const chart = path ? Reactive.get(data, path) : this.data.data?.data;
+      const chart = this._read(this.data.data);
       if (chart) {
         this.config.data = chart.data || [];
         this.config.labels = chart.labels || [];
@@ -54,14 +50,7 @@ export default (BaseClass) =>
     }
 
     updateYIndices() {
-      let yIndices = this.props.yIndices;
-      const path = this.data.yIndices?.path;
-      if (path) {
-        const v = Reactive.get(data, path);
-        if (v) yIndices = v;
-      } else if (this.data.yIndices?.data) {
-        yIndices = this.data.yIndices.data;
-      }
+      const yIndices = this._read(this.data.yIndices, this.props.yIndices);
       if (!yIndices) return;
       this.config.yAxis = yIndices.reduce((map, i) => {
         if (map[i.position] == null) {
@@ -72,7 +61,7 @@ export default (BaseClass) =>
           visible: true,
           label: i.title,
           unit: i.unit,
-          width: this.getVal ? this.getVal(i.width, 80) : 80,
+          width: this.getVal(i.width, 80),
           formatter: this.buildFormatter(i.formatter),
         });
         return map;
@@ -80,17 +69,10 @@ export default (BaseClass) =>
     }
 
     updateLegends() {
-      let legends = this.props.legends;
-      const path = this.data.legends?.path;
-      if (path) {
-        const v = Reactive.get(data, path);
-        if (v) legends = v;
-      } else if (this.data.legends?.data) {
-        legends = this.data.legends.data;
-      }
+      const legends = this._read(this.data.legends, this.props.legends);
       if (!legends || !this.config.yAxis) return;
       this.config.series = legends.map((i) => {
-        const yIndex = this.getYAxisIndex ? this.getYAxisIndex(this.config.yAxis, i.yIndex) : { position: "left", index: 0 };
+        const yIndex = this.getYAxisIndex(this.config.yAxis, i.yIndex);
         return {
           prop: i.prop,
           name: i.label,
@@ -103,15 +85,16 @@ export default (BaseClass) =>
       });
     }
 
+    getVal(val, defVal) {
+      return defVal;
+    }
+
+    getYAxisIndex(yAxis, prop) {
+      return { position: "left", index: 0 };
+    }
+
     updateMaList() {
-      let maList = this.props.maList;
-      const path = this.data.maList?.path;
-      if (path) {
-        const v = Reactive.get(data, path);
-        if (v) maList = v;
-      } else if (this.data.maList?.data) {
-        maList = this.data.maList.data;
-      }
+      const maList = this._read(this.data.maList, this.props.maList);
       if (!maList) return;
       this.config.maList = maList.map((item) => ({
         key: item.prop,
@@ -123,5 +106,13 @@ export default (BaseClass) =>
     buildFormatter(formatter) {
       if (!formatter) return null;
       return new Function(["value", "datum"], formatter);
+    }
+
+    initChart() {
+      this.element.width = Val.extract(this.styles.width)[1];
+      this.element.height = Val.extract(this.styles.height)[1];
+      this._chart?.destroy?.();
+      this._chart = new this._chartClass(this.element, this.config);
+      this._chart.init();
     }
   };

@@ -1,14 +1,32 @@
+import Reactive from "../../util/Reactive.js";
+
 /**
  * 组件基类
  */
 
 export default class Base {
+  /**
+   * 从 dataConfig 取值：优先 path → window.data，其次 dataConfig.data，最后 defaultValue
+   */
+  _read(config, defaultValue) {
+    if (!config) return defaultValue;
+    const path = config.path;
+    if (path) return Reactive.get(window.data, path) ?? defaultValue;
+    return config.data ?? defaultValue;
+  }
+  _write(config, value) {
+    const path = config?.path;
+    if (path) {
+      Reactive.set(window.data, path, value, this);
+    }
+  }
   constructor(props, styles, events, data) {
     this.props = props || {};
     this.styles = styles || {};
     this.events = events || {};
     this.data = data || {};
     this.children = [];
+    this._listeners = [];
     // 数据回调方法
     this.callbackMap = Object.values(this.data).reduce((map, i) => {
       if (i.path && i.callback) {
@@ -19,8 +37,8 @@ export default class Base {
   }
 
   // 通用的元素创建方法
-  createElement(tag, defaultTag = "div") {
-    const element = document.createElement(tag || defaultTag);
+  createElement(tag) {
+    const element = document.createElement(tag);
     this.setProps(element, this.props);
     this.setStyles(element, this.styles);
     this.rendered = true;
@@ -98,6 +116,25 @@ export default class Base {
   // 渲染方法（子类需要重写）
   render() {
     throw new Error("Render method must be implemented");
+  }
+
+  /**
+   * 统一添加监听器，实例销毁时自动清理
+   */
+  _addListener(target, type, handler, options) {
+    target.addEventListener(type, handler, options);
+    this._listeners.push({ target, type, handler, options });
+  }
+
+  /**
+   * 销毁组件：清理所有监听器 + 递归销毁子组件
+   */
+  destroy() {
+    this._listeners.forEach(({ target, type, handler, options }) => {
+      target.removeEventListener(type, handler, options);
+    });
+    this._listeners = [];
+    this.children.forEach((child) => child.destroy?.());
   }
 
   /**

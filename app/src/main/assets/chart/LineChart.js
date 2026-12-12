@@ -3,23 +3,52 @@
 export default class LineChart extends ChartBase {
   constructor(canvas, config) {
     super(canvas, config);
-    this.hoverData = null;
-    this.mouseX = 0;
-    this.mouseY = 0;
-    this.formatters = Object.fromEntries(
-      Object.entries(this.config.yAxis).flatMap(([key, arr]) =>
-        arr
-          .filter((i) => i.formatter)
-          .map((i, idx) => [key + "_" + idx, i.formatter])
-      )
-    );
   }
 
   init() {
     this.calcPositions();
+    this._precomputeAxisMaps();
     this.initTransX();
     this.draw();
     this.setupEventListeners();
+  }
+
+  _eachVisibleAxis(callback) {
+    Object.entries(this.config.yAxis).forEach(([side, arr]) => {
+      arr.filter((axis) => axis.visible).forEach((axis, index) => {
+        callback(side, axis, index);
+      });
+    });
+  }
+
+  _forEachDatum(series, cb) {
+    const data = this.config.data || [];
+    const { start, end } = this.dataRangeIndices;
+    for (let i = start; i <= end; i++) {
+      const datum = data[i];
+      if (datum == null) continue;
+      const value = datum[series.prop];
+      if (value == null) continue;
+      cb(i, value, this.calcDatumIndex(i));
+    }
+  }
+
+  _precomputeAxisMaps() {
+    const seriesList = this.config.series || [];
+    this._axisSeriesMap = {};
+    seriesList.forEach((series, idx) => {
+      if (!series.visible) return;
+      const key = `${series.yAxis}_${series.yAxisIndex || 0}`;
+      if (!this._axisSeriesMap[key]) this._axisSeriesMap[key] = [];
+      this._axisSeriesMap[key].push(series);
+    });
+    this._formattersByKey = {};
+    Object.entries(this.config.yAxis || {}).forEach(([side, arr]) => {
+      arr.filter((i) => i.formatter).forEach((axis, idx) => {
+        const key = `${side}_${idx}`;
+        if (axis.formatter) this._formattersByKey[key] = axis.formatter;
+      });
+    });
   }
 
   calcPositions() {
@@ -28,28 +57,15 @@ export default class LineChart extends ChartBase {
     let xe = 0;
     let ys = 0;
     let ye = 0;
-    if (this.config.title) {
-      ys += 50 * this.dpr;
-    }
+    if (this.config.title) ys += 50 * this.dpr;
     ys += 20 * this.dpr;
     ye += 40 * this.dpr;
-    Object.entries(this.config.yAxis).forEach(([key, arr]) => {
-      arr
-        .filter((axis) => axis.visible)
-        .forEach((axis, index) => {
-          if (key === "left") {
-            xs += (axis.width || 60) * this.dpr;
-          } else {
-            xe += (axis.width || 60) * this.dpr;
-          }
-        });
+    this._eachVisibleAxis((side, axis) => {
+      if (side === "left") xs += (axis.width || 60) * this.dpr;
+      else xe += (axis.width || 60) * this.dpr;
     });
-    if (xs == 0) {
-      xs += 20 * this.dpr;
-    }
-    if (xe == 0) {
-      xe += 20 * this.dpr;
-    }
+    if (xs === 0) xs += 20 * this.dpr;
+    if (xe === 0) xe += 20 * this.dpr;
     this.chartArea = {
       x: xs,
       y: ys,
@@ -64,16 +80,12 @@ export default class LineChart extends ChartBase {
     this.ctx.font = 12 * this.dpr + "px Arial";
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     this.resetCtxState();
-    const yAxisRanges = Object.fromEntries(
-      Object.entries(this.config.yAxis).flatMap(([key, arr]) =>
-        arr
-          .filter((i) => i.visible)
-          .map((i, idx) => [
-            key + "_" + idx,
-            this.calcAxisDataRangeIndices(key, idx),
-          ])
-      )
-    );
+
+    const yAxisRanges = {};
+    this._eachVisibleAxis((side, axis, idx) => {
+      yAxisRanges[`${side}_${idx}`] = this.calcAxisDataRange(side, idx);
+    });
+
     this.drawGridlines();
     this.drawAxes();
     this.drawAxisLabels(yAxisRanges);
@@ -81,28 +93,18 @@ export default class LineChart extends ChartBase {
     const { x, y, width, height } = this.chartArea;
     super.setClipArea(x, y, width, height);
 
-    this.config.series.forEach((series, index) => {
-      if (!super.isLegendItemVisible(index)) {
-        return;
-      }
+    this.config.series.forEach((series) => {
+      if (!super.isLegendItemVisible(this.config.series.indexOf(series))) return;
       const axisKey = `${series.yAxis}_${series.yAxisIndex || 0}`;
       const ranges = yAxisRanges[axisKey];
-      if (!ranges) {
-        return;
-      }
-      if (series.type === "bar") {
-        this.drawBarChart(series, ranges);
-      } else if (series.type === "line") {
-        this.drawLineChart(series, ranges);
-      } else if (series.type === "area") {
-        this.drawAreaChart(series, ranges);
-      } else if (series.type === "scatter") {
-        this.drawScatterSeries(series, ranges);
-      }
+      if (!ranges) return;
+      const type = series.type || "line";
+      if (type === "bar") this.drawBarChart(series, ranges);
+      else if (type === "scatter") this.drawScatterSeries(series, ranges);
+      else this.drawLineChart(series, ranges, type === "area" ? series.color + "80" : null);
     });
 
     super.restoreClipArea();
-
     this.drawLegend();
     this.drawTitle();
     if (this.hoverData) {
@@ -113,42 +115,20 @@ export default class LineChart extends ChartBase {
     }
   }
 
-  calcAxisDataRangeIndices(side, index) {
-    const seriesList = this.config.series.filter(
-      (series) =>
-        series.yAxis === side &&
-        (series.yAxisIndex || 0) === index &&
-        series.visible
+  calcAxisDataRange(side, index) {
+    const seriesList = this._axisSeriesMap[`${side}_${index}`] || [];
+    if (seriesList.length === 0) return { min: 0, max: 1 };
+    const fields = seriesList.map((s) => s.prop);
+    return super.calcDataRange(
+      this.config.data || [],
+      fields,
+      this.dataRangeIndices
     );
-    if (seriesList.length === 0) {
-      return { min: 0, max: 1 };
-    }
-    const { start, end } = this.dataRangeIndices;
-    let min = Infinity;
-    let max = -Infinity;
-    const data = this.config.data || [];
-    for (let i = start; i <= end; i++) {
-      const datum = data[i];
-      if (datum === undefined || datum === null) continue;
-      seriesList.forEach((series) => {
-        const value = datum[series.prop];
-        if (value !== undefined) {
-          min = Math.min(min, value);
-          max = Math.max(max, value);
-        }
-      });
-    }
-    if (min === Infinity || max === -Infinity) {
-      return { min: 0, max: 1 };
-    }
-    const padding = (max - min) * 0.1;
-    return { min: min - padding, max: max + padding };
   }
 
   drawGridlines() {
-    const count = 5;
     const { y, height } = this.chartArea;
-    super.drawHorizontalGridlines(y, height, count);
+    super.drawHorizontalGridlines(y, height, 5);
     super.drawVerticalGridlines(
       (i) => this.calcDatumIndex(i),
       () => ({
@@ -160,23 +140,15 @@ export default class LineChart extends ChartBase {
 
   drawAxes() {
     const { x, y, width, height } = this.chartArea;
+    const dpr = this.dpr;
     super.drawAxisLine(
-      x - 25 * this.dpr,
-      y + height,
-      x + width + 25 * this.dpr,
-      y + height
+      x - 25 * dpr, y + height,
+      x + width + 25 * dpr, y + height
     );
-    Object.entries(this.config.yAxis).forEach(([key, arr]) => {
-      arr
-        .filter((axis) => axis.visible)
-        .forEach((axis, index) => {
-          const aw = axis.width || 60;
-          const xi =
-            x +
-            index * aw +
-            (key === "left" ? -25 * this.dpr : width + 25 * this.dpr);
-          super.drawAxisLine(xi, y, xi, y + height);
-        });
+    this._eachVisibleAxis((side, axis, index) => {
+      const aw = axis.width || 60;
+      const xi = x + index * aw + (side === "left" ? -25 * dpr : width + 25 * dpr);
+      super.drawAxisLine(xi, y, xi, y + height);
     });
   }
 
@@ -184,154 +156,86 @@ export default class LineChart extends ChartBase {
     const { labels, scale, spacing } = this.config;
     const { x, y, width, height } = this.chartArea;
     const { start, end } = this.dataRangeIndices;
+    const dpr = this.dpr;
     const pointPixel = spacing * scale;
     let labelStep = 1;
     if (labels && labels.length > 0) {
-      this.ctx.font = 12 * this.dpr + "px Arial";
-      const maxLabelWidth = labels.reduce(
-        (m, l) => Math.max(m, this.ctx.measureText(l || "").width),
-        0
-      );
-      labelStep = Math.max(1, Math.ceil((maxLabelWidth + 10 * this.dpr) / pointPixel));
+      this.ctx.font = 12 * dpr + "px Arial";
+      const maxLabelWidth = labels.reduce((m, l) => Math.max(m, this.ctx.measureText(l || "").width), 0);
+      labelStep = Math.max(1, Math.ceil((maxLabelWidth + 10 * dpr) / pointPixel));
     }
     for (let i = start; i <= end; i++) {
       if (i % labelStep === 0) {
         const xi = this.calcDatumIndex(i);
-        const yi = y + height + 20 * this.dpr;
-        super.drawAxisLabel(xi, yi, labels[i] || "");
+        super.drawAxisLabel(xi, y + height + 20 * dpr, labels[i] || "");
       }
     }
-    Object.entries(this.config.yAxis).forEach(([key, arr]) => {
-      arr
-        .filter((axis) => axis.visible)
-        .forEach((axis, index) => {
-          const axisKey = key + "_" + index;
-          const { max, min } = yAxisRanges[axisKey];
-          const step = (max - min) / 5;
-          const unit = axis.unit ? axis.unit : "";
-          const aw = axis.width || 60;
-          const formatter = axis.formatter;
-          for (let i = 0; i <= 5; i++) {
-            const text =
-              (formatter
-                ? formatter(min + i * step)
-                : (min + i * step).toFixed(1)) + unit;
-            const xi =
-              x +
-              index * aw +
-              (key === "left" ? -30 * this.dpr : width + 30 * this.dpr);
-            const yi = y + height - (i * height) / 5 + 4 * this.dpr;
-            super.drawAxisLabel(
-              xi,
-              yi,
-              text,
-              key === "left" ? "right" : "left"
-            );
-          }
-        });
+    this._eachVisibleAxis((side, axis, index) => {
+      const axisKey = `${side}_${index}`;
+      const { max, min } = yAxisRanges[axisKey];
+      const step = (max - min) / 5;
+      const unit = axis.unit || "";
+      const aw = axis.width || 60;
+      const formatter = axis.formatter;
+      for (let i = 0; i <= 5; i++) {
+        const text = (formatter ? formatter(min + i * step) : (min + i * step).toFixed(1)) + unit;
+        const xi = x + index * aw + (side === "left" ? -30 * dpr : width + 30 * dpr);
+        super.drawAxisLabel(xi, y + height - (i * height) / 5 + 4 * dpr, text, side === "left" ? "right" : "left");
+      }
     });
   }
 
-  drawBarChart(series, yAxisRange) {
+  drawBarChart(series, range) {
     const { spacing, scale } = this.config;
-    const data = this.config.data || [];
-    const { min, max } = yAxisRange;
-    const { start, end } = this.dataRangeIndices;
+    const { min, max } = range;
     const { y, height } = this.chartArea;
-    const wi = Math.max(
-      5 * this.dpr,
-      Math.min(50 * this.dpr, spacing * scale * 0.6)
-    );
+    const wi = Math.max(5 * this.dpr, Math.min(50 * this.dpr, spacing * scale * 0.6));
     this.ctx.fillStyle = series.color;
-    for (let i = start; i <= end; i++) {
-      const datum = data[i];
-      if (datum === undefined || datum === null) continue;
-      const value = datum[series.prop];
-      if (value === undefined) continue;
-      const xi = this.calcDatumIndex(i) - wi / 2;
+    this._forEachDatum(series, (i, value, xi) => {
       const hi = ((value - min) / (max - min)) * height;
-      const yi = y + height - hi;
-      this.ctx.fillRect(xi, yi, wi, hi);
-    }
+      this.ctx.fillRect(xi - wi / 2, y + height - hi, wi, hi);
+    });
   }
 
-  drawLineChart(series, yAxisRange) {
-    const data = this.config.data || [];
-    const { min, max } = yAxisRange;
-    const { start, end } = this.dataRangeIndices;
+  drawLineChart(series, range, fillColor) {
     const { y, height } = this.chartArea;
+    const dpr = this.dpr;
     this.ctx.beginPath();
+    if (fillColor) this.ctx.fillStyle = fillColor;
     this.ctx.strokeStyle = series.color;
-    this.ctx.lineWidth = 1 * this.dpr;
+    this.ctx.lineWidth = 1 * dpr;
     let firstPoint = true;
-    for (let i = start; i <= end; i++) {
-      const datum = data[i];
-      if (datum === undefined || datum === null) continue;
-      const value = datum[series.prop];
-      if (value === undefined) continue;
-      const xi = this.calcDatumIndex(i);
-      const yi = y + height - ((value - min) / (max - min)) * height;
+    let lastX = 0;
+    this._forEachDatum(series, (i, value, xi) => {
+      const yi = super._toY(value, range, y, height);
       if (firstPoint) {
-        this.ctx.moveTo(xi, yi);
+        if (fillColor) this.ctx.moveTo(xi, y + height);
+        else this.ctx.moveTo(xi, yi);
         firstPoint = false;
       } else {
         this.ctx.lineTo(xi, yi);
       }
-    }
-    this.ctx.stroke();
-  }
-
-  drawAreaChart(series, yAxisRange) {
-    const data = this.config.data || [];
-    const { min, max } = yAxisRange;
-    const { start, end } = this.dataRangeIndices;
-    const { y, height } = this.chartArea;
-    this.ctx.beginPath();
-    this.ctx.fillStyle = series.color + "80";
-    let firstPoint = true;
-    for (let i = start; i <= end; i++) {
-      const datum = data[i];
-      if (datum === undefined || datum === null) continue;
-      const value = datum[series.prop];
-      if (value === undefined) continue;
-      const xi = this.calcDatumIndex(i);
-      const yi = y + height - ((value - min) / (max - min)) * height;
-      if (firstPoint) {
-        this.ctx.moveTo(xi, y + height);
-        this.ctx.lineTo(xi, yi);
-        firstPoint = false;
-      } else {
-        this.ctx.lineTo(xi, yi);
-      }
-    }
-    if (!firstPoint) {
-      const lastX = this.calcDatumIndex(end);
+      lastX = xi;
+    });
+    if (firstPoint) return;
+    if (fillColor) {
       this.ctx.lineTo(lastX, y + height);
       this.ctx.closePath();
       this.ctx.fill();
     }
-    this.drawLineChart(series, yAxisRange);
+    this.ctx.stroke();
   }
 
-  drawScatterSeries(series, yAxisRange) {
-    const data = this.config.data || [];
-    const { min, max } = yAxisRange;
-    const { start, end } = this.dataRangeIndices;
+  drawScatterSeries(series, range) {
     const { y, height } = this.chartArea;
     const markerSize = (series.markerSize || 12) * this.dpr;
     this.ctx.fillStyle = series.color;
     this.ctx.strokeStyle = this.theme.bg;
     this.ctx.lineWidth = 1.5 * this.dpr;
-
-    for (let i = start; i <= end; i++) {
-      const datum = data[i];
-      if (datum === undefined || datum === null) continue;
-      const value = datum[series.prop];
-      if (value === undefined || value === null) continue;
-      const xi = this.calcDatumIndex(i);
-      const yi = y + height - ((value - min) / (max - min)) * height;
+    this._forEachDatum(series, (i, value, xi) => {
+      const yi = super._toY(value, range, y, height);
       this.drawMarker(xi, yi, series.marker || "circle", markerSize);
-    }
+    });
   }
 
   drawMarker(x, y, type, size) {
@@ -355,118 +259,79 @@ export default class LineChart extends ChartBase {
     this.ctx.stroke();
   }
 
+  _drawLegendMarker(series, x, y, dpr) {
+    const size = 6 * dpr;
+    const color = super.isLegendItemVisible(series._idx) ? series.color : this.theme.textPlaceholder;
+    this.ctx.fillStyle = color;
+    this.ctx.strokeStyle = super.isLegendItemVisible(series._idx) ? "#fff" : this.theme.textPlaceholder;
+    this.ctx.lineWidth = 1 * dpr;
+    this.ctx.beginPath();
+    if (series.marker === "triangleDown") {
+      this.ctx.moveTo(x, y + size * 0.6);
+      this.ctx.lineTo(x - size * 0.7, y - size * 0.4);
+      this.ctx.lineTo(x + size * 0.7, y - size * 0.4);
+      this.ctx.closePath();
+    } else if (series.marker === "triangleUp") {
+      this.ctx.moveTo(x, y - size * 0.6);
+      this.ctx.lineTo(x - size * 0.7, y + size * 0.4);
+      this.ctx.lineTo(x + size * 0.7, y + size * 0.4);
+      this.ctx.closePath();
+    } else if (series.marker === "square") {
+      this.ctx.rect(x - size * 0.5, y - size * 0.5, size, size);
+    } else {
+      this.ctx.arc(x, y, size * 0.5, 0, Math.PI * 2);
+    }
+    this.ctx.fill();
+    this.ctx.stroke();
+  }
+
   drawTitle() {
     const { title } = this.config;
+    if (!title) return;
     super.drawTitle(
-      title || "",
+      title,
       this.canvas.width / 2,
-      (this.config.paddingTop || 0) * this.dpr + 20 * this.dpr
+      ((this.config.paddingTop || 0) + 20) * this.dpr
     );
   }
 
   getLegendItems() {
-    const legendX = (this.config.paddingLeft || 0) * this.dpr;
-    const legendY = (this.config.title ? 50 : 10) * this.dpr;
+    const dpr = this.dpr;
+    const legendX = (this.config.paddingLeft || 0) * dpr;
+    const legendY = (this.config.title ? 50 : 10) * dpr;
     const legendItems = [];
-    this.config.series?.forEach((series, index) => {
+    (this.config.series || []).forEach((series, index) => {
+      series._idx = index;
+      const visible = super.isLegendItemVisible(index);
       legendItems.push({
         key: index,
         name: series.name,
-        x: legendX + index * 80 * this.dpr,
+        x: legendX + index * 80 * dpr,
         y: legendY,
-        visible: super.isLegendItemVisible(index),
-        series: series,
+        visible,
         drawIcon: (itemX, itemY) => {
-          if (series.type === "bar") {
-            if (super.isLegendItemVisible(index)) {
-              this.drawLegendColorBox(
-                itemX,
-                itemY - 6 * this.dpr,
-                10 * this.dpr,
-                10 * this.dpr,
-                series.color
-              );
-            } else {
-              this.drawLegendBorder(
-                itemX,
-                itemY - 6 * this.dpr,
-                10 * this.dpr,
-                10 * this.dpr
-              );
-            }
-          } else if (series.type === "line") {
-            this.drawLegendLine(
-              itemX,
-              itemY,
-              itemX + 10 * this.dpr,
-              itemY,
-              super.isLegendItemVisible(index) ? series.color : this.theme.textPlaceholder
-            );
-            if (super.isLegendItemVisible(index)) {
-              this.drawLegendCircle(
-                itemX + 5 * this.dpr,
-                itemY,
-                2 * this.dpr,
-                series.color
-              );
-            } else {
-                this.drawLegendCircle(
-                itemX + 5 * this.dpr,
-                itemY,
-                2 * this.dpr,
-                null,
-                this.theme.textPlaceholder
-              );
-            }
+          const ix = itemX, iy = itemY - 6 * dpr;
+          const iconW = 10 * dpr;
+          if (series.type === "scatter") {
+            this._drawLegendMarker(series, ix + iconW / 2, itemY, dpr);
+          } else if (series.type === "bar") {
+            if (visible) super.drawLegendColorBox(ix, iy, iconW, iconW, series.color);
+            else super.drawLegendBorder(ix, iy, iconW, iconW);
           } else if (series.type === "area") {
-            if (super.isLegendItemVisible(index)) {
-              this.drawLegendColorBox(
-                itemX,
-                itemY - 6 * this.dpr,
-                10 * this.dpr,
-                10 * this.dpr,
-                series.color + "80"
-              );
-              this.drawLegendBorder(
-                itemX,
-                itemY - 6 * this.dpr,
-                10 * this.dpr,
-                10 * this.dpr,
-                series.color
-              );
+            if (visible) {
+              super.drawLegendColorBox(ix, iy, iconW, iconW, series.color + "80");
+              super.drawLegendBorder(ix, iy, iconW, iconW, series.color);
             } else {
-              this.drawLegendBorder(
-                itemX,
-                itemY - 6 * this.dpr,
-                10 * this.dpr,
-                10 * this.dpr
-              );
+              super.drawLegendBorder(ix, iy, iconW, iconW);
             }
-          } else if (series.type === "scatter") {
-            this.ctx.fillStyle = super.isLegendItemVisible(index) ? series.color : this.theme.textPlaceholder;
-            this.ctx.strokeStyle = super.isLegendItemVisible(index) ? "#fff" : this.theme.textPlaceholder;
-            this.ctx.lineWidth = 1 * this.dpr;
-            const cx = itemX + 5 * this.dpr;
-            const cy = itemY;
-            const ms = 6 * this.dpr;
-            this.ctx.beginPath();
-            if (series.marker === "triangleDown") {
-              this.ctx.moveTo(cx, cy + ms * 0.6);
-              this.ctx.lineTo(cx - ms * 0.7, cy - ms * 0.4);
-              this.ctx.lineTo(cx + ms * 0.7, cy - ms * 0.4);
-              this.ctx.closePath();
-            } else if (series.marker === "triangleUp") {
-              this.ctx.moveTo(cx, cy - ms * 0.6);
-              this.ctx.lineTo(cx - ms * 0.7, cy + ms * 0.4);
-              this.ctx.lineTo(cx + ms * 0.7, cy + ms * 0.4);
-              this.ctx.closePath();
-            } else if (series.marker === "square") {
-              this.ctx.rect(cx - ms * 0.5, cy - ms * 0.5, ms, ms);
+          } else {
+            const lineColor = visible ? series.color : this.theme.textPlaceholder;
+            super.drawLegendLine(ix, itemY, ix + iconW, itemY, lineColor, 2);
+            if (visible) {
+              super.drawLegendCircle(ix + iconW / 2, itemY, 2 * dpr, series.color);
             } else {
-              this.ctx.arc(cx, cy, ms * 0.5, 0, Math.PI * 2);
+              super.drawLegendCircle(ix + iconW / 2, itemY, 2 * dpr, null, this.theme.textPlaceholder);
             }
-            this.ctx.fill();
-            this.ctx.stroke();
           }
         },
       });
@@ -479,12 +344,12 @@ export default class LineChart extends ChartBase {
     const data = this.config.data || [];
     const datum = data[index];
     if (!datum) return points;
-    this.config.series.forEach((series, seriesIndex) => {
-      if (!super.isLegendItemVisible(seriesIndex)) return;
+    this.config.series.forEach((series, idx) => {
+      if (!super.isLegendItemVisible(idx)) return;
       const value = datum[series.prop];
-      if (value === undefined) return;
+      if (value == null) return;
       const axisKey = `${series.yAxis}_${series.yAxisIndex || 0}`;
-      const formatter = this.formatters[axisKey];
+      const formatter = this._formattersByKey[axisKey];
       points.push({
         seriesName: series.name,
         value: formatter ? formatter(value) : value,

@@ -2,9 +2,10 @@ import Base from "./Base.js";
 import Chartable from "./Chartable.js";
 
 import Chart from "../../chart/KlineChart.js";
-import Val from "../../util/Val.js";
 
 export default class KlineChart extends Chartable(Base) {
+  get _chartClass() { return Chart; }
+
   render() {
     const element = this.createElement("canvas");
     this.element = element;
@@ -26,11 +27,5 @@ export default class KlineChart extends Chartable(Base) {
     this.updateData();
     this.initChart();
     return element;
-  }
-
-  initChart() {
-    this.element.width = Val.extract(this.styles.width)[1];
-    this.element.height = Val.extract(this.styles.height)[1];
-    new Chart(this.element, this.config).init();
   }
 }

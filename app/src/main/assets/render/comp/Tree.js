@@ -1,4 +1,3 @@
-import Reactive from "../../util/Reactive.js";
 import Base from "./Base.js";
 
 export default class Tree extends Base {
@@ -22,12 +21,7 @@ export default class Tree extends Base {
   }
 
   updateNodes() {
-    const path = this.data.nodes?.path;
-    if (path) {
-      this.nodes = Reactive.get(data, path) || [];
-    } else {
-      this.nodes = this.props.nodes || [];
-    }
+    this.nodes = this._read(this.data.nodes, this.props.nodes) || [];
   }
 
   buildTree(nodes) {
@@ -79,13 +73,9 @@ export default class Tree extends Base {
       // 添加展开/收起功能
       item.addEventListener("click", (e) => {
         if (e.target !== icon) return;
-        if (childUl.style.display === "none") {
-          childUl.style.display = "";
-          icon.style.transform = "rotate(90deg)";
-        } else {
-          childUl.style.display = "none";
-          icon.style.transform = "rotate(0deg)";
-        }
+        const expanded = childUl.style.display !== "none";
+        childUl.style.display = expanded ? "none" : "";
+        icon.style.transform = expanded ? "rotate(0deg)" : "rotate(90deg)";
       });
     } else {
       // 没有子节点时添加占位符

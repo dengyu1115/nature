@@ -1,4 +1,3 @@
-import Reactive from "../../util/Reactive.js";
 import Base from "./Base.js";
 
 /**
@@ -27,9 +26,6 @@ export default class TabBody extends Base {
   }
 
   updateActive() {
-    const path = this.data.active?.path;
-    if (path) {
-      this.active = Reactive.get(data, path);
-    }
+    this.active = this._read(this.data.active);
   }
 }

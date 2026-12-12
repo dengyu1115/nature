@@ -1,18 +1,23 @@
 import ChartBase from "./ChartBase.js";
 
+const DEFAULT_COLORS = {
+  rising: "#ff0000",
+  falling: "#00ff00",
+  amount: "#0000ff",
+};
+
 export default class KlineChart extends ChartBase {
   constructor(canvas, config) {
     super(canvas, config);
     this.config.colors = {
-      rising: "#ff0000",
-      falling: "#00ff00",
+      ...DEFAULT_COLORS,
+      ...(config.colors || {}),
       share: this.theme.textPlaceholder,
-      amount: "#0000ff",
       axis: this.theme.text,
       grid: this.theme.grid,
       hidden: this.theme.textPlaceholder,
     };
-    config.maList.forEach((i) => {
+    config.maList?.forEach((i) => {
       this.config.colors[i.key] = i.color;
     });
   }
@@ -25,12 +30,77 @@ export default class KlineChart extends ChartBase {
     this.config.colors.hidden = this.theme.textPlaceholder;
   }
 
-  // 初始化图表
   init() {
     this.calcPositions();
     this.initTransX();
     this.draw();
     this.setupEventListeners();
+  }
+
+  _collectCommonIndicators(datum) {
+    const fmts = this.config.formatter || {};
+    const colors = this.config.colors;
+    const upColor = colors.rising;
+    const dnColor = colors.falling;
+    const axisColor = colors.axis;
+    const items = [];
+
+    this.config.maList?.forEach((ma) => {
+      if (!super.isLegendItemVisible(ma.key)) return;
+      const val = datum[ma.key];
+      items.push({
+        name: ma.name,
+        value: val != null ? (fmts.kline ? fmts.kline(val) : val.toFixed(3)) : "",
+        color: colors[ma.key] || "#0000ff",
+        row: 2,
+      });
+    });
+
+    if (super.isLegendItemVisible("share")) {
+      const v = datum.share;
+      items.push({
+        name: "量",
+        value: v != null ? (fmts.share ? fmts.share(v) : v) : "",
+        color: colors.share,
+        row: 2,
+      });
+    }
+
+    if (super.isLegendItemVisible("amount")) {
+      const v = datum.amount;
+      items.push({
+        name: "额",
+        value: v != null ? (fmts.amount ? fmts.amount(v) : v) : "",
+        color: colors.amount,
+        row: 2,
+      });
+    }
+
+    {
+      let v = "";
+      let color = axisColor;
+      if (datum.change_pct != null) {
+        v = fmts.change
+          ? fmts.change(datum.change_pct)
+          : (Number(datum.change_pct) >= 0 ? "+" : "") +
+            datum.change_pct.toFixed(2) +
+            "%";
+        color = Number(datum.change_pct) >= 0 ? upColor : dnColor;
+      }
+      items.push({ name: "涨幅", value: v, color, bold: true, row: 1 });
+    }
+
+    {
+      let v = "";
+      if (datum.amplitude_pct != null) {
+        v = fmts.amplitude
+          ? fmts.amplitude(datum.amplitude_pct)
+          : datum.amplitude_pct.toFixed(2) + "%";
+      }
+      items.push({ name: "振幅", value: v, color: axisColor, row: 1 });
+    }
+
+    return items;
   }
 
   calcPositions() {
@@ -58,7 +128,6 @@ export default class KlineChart extends ChartBase {
     };
   }
 
-  // 主绘制函数
   draw() {
     this.dataRangeIndices = this.calcDataRangeIndices(
       this.config.data?.length || 0
@@ -67,11 +136,9 @@ export default class KlineChart extends ChartBase {
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     this.resetCtxState();
     const yAxisRanges = this.calculateYAxisRanges();
-    // 绘制各种图表元素
     this.drawGridlines();
     this.drawAxes();
     this.drawAxisLabels(yAxisRanges);
-    // 设置裁剪区域，确保图形不超出坐标轴范围
     const { x, ky, width, kHeight } = this.chartArea;
     const { vy, vHeight } = this.chartArea;
     super.setClipArea(x, ky, width, kHeight);
@@ -88,13 +155,11 @@ export default class KlineChart extends ChartBase {
     this.drawInfoBar();
   }
 
-  // 绘制K线图区域
   drawKLineArea(yAxisRanges) {
     if (!(this.config.data?.length > 0)) return;
     if (super.isLegendItemVisible("kline")) {
       this.drawKlineChart(yAxisRanges["kline"]);
     }
-    // 绘制均线
     this.config.maList?.forEach((config) => {
       if (super.isLegendItemVisible(config.key)) {
         const color = this.config.colors[config.key] || "#000000";
@@ -103,7 +168,6 @@ export default class KlineChart extends ChartBase {
     });
   }
 
-  // 绘制交易量区域
   drawVolumeArea(yAxisRanges) {
     if (!(this.config.data?.length > 0)) return;
     if (super.isLegendItemVisible("share")) {
@@ -114,7 +178,6 @@ export default class KlineChart extends ChartBase {
     }
   }
 
-  // 计算所有Y轴范围
   calculateYAxisRanges() {
     const prices = ["open", "high", "low", "latest"];
     if (this.config.maList) {
@@ -139,13 +202,10 @@ export default class KlineChart extends ChartBase {
     };
   }
 
-  // 绘制网格线
   drawGridlines() {
     const { ky, vy, kHeight, vHeight } = this.chartArea;
-    // 水平网格线
     super.drawHorizontalGridlines(ky, kHeight, 5, this.config.colors.grid);
     super.drawHorizontalGridlines(vy, vHeight, 3, this.config.colors.grid);
-    // 垂直网格线
     super.drawVerticalGridlines(
       (i) => this.calcDatumIndex(i),
       () => ({
@@ -164,14 +224,11 @@ export default class KlineChart extends ChartBase {
     );
   }
 
-  // 绘制坐标轴
   drawAxes() {
-    // X轴和Y轴
     this.drawXAxis();
     this.drawYAxes();
   }
 
-  // 绘制X轴
   drawXAxis() {
     const { x, vy, vHeight, width } = this.chartArea;
     super.drawAxisLine(
@@ -182,28 +239,21 @@ export default class KlineChart extends ChartBase {
     );
   }
 
-  // 绘制Y轴
   drawYAxes() {
     const { x, ky, vy, width, kHeight, vHeight } = this.chartArea;
     const lx = x - 25 * this.dpr;
     const rx = x + width + 25 * this.dpr;
-    // K线图区域Y轴
     super.drawAxisLine(lx, ky, lx, ky + kHeight);
     super.drawAxisLine(rx, ky, rx, ky + kHeight);
-    // 交易量区域Y轴
     super.drawAxisLine(lx, vy, lx, vy + vHeight);
     super.drawAxisLine(rx, vy, rx, vy + vHeight);
   }
 
-  // 绘制坐标轴标签
   drawAxisLabels(yAxisRanges) {
-    // X轴标签
     this.drawXAxisLabels();
-    // Y轴标签
     this.drawYAxisLabels(yAxisRanges);
   }
 
-  // 绘制X轴标签
   drawXAxisLabels() {
     const { scale } = this.config;
     const { start, end } = this.dataRangeIndices;
@@ -218,45 +268,56 @@ export default class KlineChart extends ChartBase {
     }
   }
 
-  // 绘制Y轴标签
-  drawYAxisLabels(yAxisRanges) {
-    const { x, ky, vy, width, kHeight, vHeight } = this.chartArea;
+  _drawYTicks(range, count, formatter, areaY, areaH) {
+    const { x, width } = this.chartArea;
     const color = this.config.colors.axis;
-    const { max: kMax, min: kMin } = yAxisRanges["kline"];
-    const kf = this.config.formatter?.kline;
-    const kStep = (kMax - kMin) / 5;
-    for (let i = 0; i <= 5; i++) {
-      const text = kf ? kf(kMin + i * kStep) : (kMin + i * kStep).toFixed(3);
-      const lx = x - 30 * this.dpr;
-      const rx = x + width + 30 * this.dpr;
-      const yi = ky + kHeight - (i * kHeight) / 5 + 4 * this.dpr;
+    const { max, min } = range;
+    const step = (max - min) / count;
+    const lx = x - 30 * this.dpr;
+    const rx = x + width + 30 * this.dpr;
+    for (let i = 0; i <= count; i++) {
+      const v = min + i * step;
+      const text = formatter ? formatter(v) : v.toFixed(3);
+      const yi = areaY + areaH - (i * areaH) / count + 4 * this.dpr;
       super.drawAxisLabel(lx, yi, text, "right", color);
       super.drawAxisLabel(rx, yi, text, "left", color);
     }
+  }
+
+  drawYAxisLabels(yAxisRanges) {
+    this._drawYTicks(
+      yAxisRanges["kline"],
+      5,
+      this.config.formatter?.kline,
+      this.chartArea.ky,
+      this.chartArea.kHeight
+    );
+    const { x, ky, vy, width, kHeight, vHeight } = this.chartArea;
+    const color = this.config.colors.axis;
     const { max: sMax, min: sMin } = yAxisRanges["share"];
     const { max: aMax, min: aMin } = yAxisRanges["amount"];
     const sf = this.config.formatter?.share;
     const af = this.config.formatter?.amount;
+    const lx = x - 30 * this.dpr;
+    const rx = x + width + 30 * this.dpr;
     const sStep = (sMax - sMin) / 3;
     const aStep = (aMax - aMin) / 3;
     for (let i = 0; i <= 3; i++) {
       const sText = sf ? sf(sMin + i * sStep) : Math.round(sMin + i * sStep);
       const aText = af ? af(aMin + i * aStep) : Math.round(aMin + i * aStep);
-      const lx = x - 30 * this.dpr;
-      const rx = x + width + 30 * this.dpr;
       const yi = vy + vHeight - (i * vHeight) / 3 + 4 * this.dpr;
       super.drawAxisLabel(lx, yi, sText, "right", color);
       super.drawAxisLabel(rx, yi, aText, "left", color);
     }
   }
 
-  // 绘制K线图
   drawKlineChart(yAxisRange) {
     const { spacing, scale } = this.config;
     const klineData = this.config.data;
     const { min, max } = yAxisRange;
     const { start, end } = this.dataRangeIndices;
     const { ky, kHeight } = this.chartArea;
+    const range = { min, max };
     const candleWidth = Math.max(
       1,
       Math.min(10 * this.dpr, spacing * scale * 0.8)
@@ -268,12 +329,10 @@ export default class KlineChart extends ChartBase {
       const { open, high, low, latest } = datum;
       const xi = this.calcDatumIndex(i);
       const candleX = xi - candleWidth / 2;
-      // 计算K线各值的Y坐标
-      const openY = ky + kHeight - ((open - min) / (max - min)) * kHeight;
-      const latestY = ky + kHeight - ((latest - min) / (max - min)) * kHeight;
-      const highY = ky + kHeight - ((high - min) / (max - min)) * kHeight;
-      const lowY = ky + kHeight - ((low - min) / (max - min)) * kHeight;
-      // 绘制影线
+      const openY = this._toY(open, range, ky, kHeight);
+      const latestY = this._toY(latest, range, ky, kHeight);
+      const highY = this._toY(high, range, ky, kHeight);
+      const lowY = this._toY(low, range, ky, kHeight);
       this.ctx.beginPath();
       const color = this.config.colors[latest >= open ? "rising" : "falling"];
       this.ctx.strokeStyle = color;
@@ -281,11 +340,9 @@ export default class KlineChart extends ChartBase {
       this.ctx.moveTo(xi, highY);
       this.ctx.lineTo(xi, lowY);
       this.ctx.stroke();
-      // 绘制实体
       const rectHeight = Math.abs(latestY - openY);
       const rectY = Math.min(openY, latestY);
       if (rectHeight < 1) {
-        // 当实体高度小于1像素时，绘制一条线
         this.ctx.beginPath();
         this.ctx.strokeStyle = color;
         this.ctx.lineWidth = 1 * this.dpr;
@@ -293,31 +350,28 @@ export default class KlineChart extends ChartBase {
         this.ctx.lineTo(candleX + candleWidth, rectY);
         this.ctx.stroke();
       } else {
-        // 绘制实体矩形
         this.ctx.fillStyle = color;
         this.ctx.fillRect(candleX, rectY, candleWidth, rectHeight);
       }
     }
   }
 
-  // 绘制均线曲线
   drawMALine(yAxisRange, color, maType) {
     const klineData = this.config.data;
     const { min, max } = yAxisRange;
     const { start, end } = this.dataRangeIndices;
     const { ky, kHeight } = this.chartArea;
+    const range = { min, max };
     this.ctx.beginPath();
     this.ctx.strokeStyle = color;
     this.ctx.lineWidth = 1 * this.dpr;
     let firstPoint = true;
     for (let i = start; i <= end; i++) {
       const datum = klineData[i];
-      if (!datum || datum[maType] === undefined || datum[maType] === null) {
-        continue;
-      }
-      const value = datum[maType];
+      const value = datum?.[maType];
+      if (value == null) continue;
       const xi = this.calcDatumIndex(i);
-      const yi = ky + kHeight - ((value - min) / (max - min)) * kHeight;
+      const yi = this._toY(value, range, ky, kHeight);
       if (firstPoint) {
         this.ctx.moveTo(xi, yi);
         firstPoint = false;
@@ -328,7 +382,6 @@ export default class KlineChart extends ChartBase {
     this.ctx.stroke();
   }
 
-  // 绘制交易量柱状图
   drawVolumeChart(yAxisRanges, type) {
     const { spacing, scale } = this.config;
     const klineData = this.config.data;
@@ -342,25 +395,23 @@ export default class KlineChart extends ChartBase {
     for (let i = start; i <= end; i++) {
       const datum = klineData[i];
       if (!datum) continue;
-      const xi = this.calcDatumIndex(i);
       const value = datum[type];
+      if (value == null) continue;
+      const xi = this.calcDatumIndex(i);
       const barX =
         xi + (type === "share" ? -barWidth - 2 * this.dpr : 2 * this.dpr);
       const barHeight = ((value - min) / (max - min)) * vHeight;
       const barY = vy + vHeight - barHeight;
       if (type === "share") {
-        // 根据K线涨跌确定交易量柱状图颜色
         this.ctx.fillStyle =
           this.config.colors[datum.latest >= datum.open ? "rising" : "falling"];
       } else {
-        // 交易金额
         this.ctx.fillStyle = this.config.colors.amount;
       }
       this.ctx.fillRect(barX, barY, barWidth, barHeight);
     }
   }
 
-  // 绘制标题
   drawTitle() {
     if (!this.config.title) return;
     super.drawTitle(
@@ -371,7 +422,6 @@ export default class KlineChart extends ChartBase {
     );
   }
 
-  // 绘制hover十字线
   drawHoverCrosshair() {
     if (!this.hoverData) return;
     const { dataIndex } = this.hoverData;
@@ -389,7 +439,6 @@ export default class KlineChart extends ChartBase {
     this.ctx.globalAlpha = 1;
   }
 
-  // 绘制hover信息栏
   drawInfoBar() {
     const data = this.config.data || [];
     if (data.length === 0) return;
@@ -400,72 +449,36 @@ export default class KlineChart extends ChartBase {
 
     const labels = this.config.labels || [];
     const label = labels[index] || `数据${index + 1}`;
-    const kf = this.config.formatter?.kline;
-    const sf = this.config.formatter?.share;
-    const af = this.config.formatter?.amount;
-    const cf = this.config.formatter?.change;
-    const amf = this.config.formatter?.amplitude;
-
+    const fmts = this.config.formatter || {};
+    const colors = this.config.colors;
     const isUp = datum.latest >= datum.open;
-    const upColor = this.config.colors.rising;
-    const dnColor = this.config.colors.falling;
-    const axisColor = this.config.colors.axis;
+    const upColor = colors.rising;
+    const dnColor = colors.falling;
+    const axisColor = colors.axis;
 
-    const barX = this.chartArea.x;
-    const barY = this.chartArea.infoBarY;
-    const barH = this.infoBarHeight;
-    const row1Y = barY + barH * 0.32;
-    const row2Y = barY + barH * 0.68;
+    const row1Y = this.chartArea.infoBarY + this.infoBarHeight * 0.32;
+    const row2Y = this.chartArea.infoBarY + this.infoBarHeight * 0.68;
     const itemWidth = 90 * this.dpr;
     const cellGap = 10 * this.dpr;
     const rowWidth = this.canvas.width;
 
     const row1 = [];
-    const row2 = [{ tag: "", val: null, tagBold: false, valBold: false }];
+    const row2 = [];
 
     const cell = (row, tag, val, valColor, tagBold, valBold) => {
       row.push({ tag, val, valColor, tagBold: !!tagBold, valBold: !!valBold });
     };
 
     cell(row1, label, null, null, true);
-    cell(row1, "开", kf ? kf(datum.open) : datum.open, isUp ? upColor : dnColor);
-    cell(row1, "高", kf ? kf(datum.high) : datum.high, upColor);
-    cell(row1, "低", kf ? kf(datum.low) : datum.low, dnColor);
-    cell(row1, "收", kf ? kf(datum.latest) : datum.latest, isUp ? upColor : dnColor);
-    if (datum.change_pct !== undefined && datum.change_pct !== null) {
-      const v = cf
-        ? cf(datum.change_pct)
-        : (Number(datum.change_pct) >= 0 ? "+" : "") +
-          datum.change_pct.toFixed(2) +
-          "%";
-      const isRise = Number(datum.change_pct) >= 0;
-      cell(row1, "涨幅", v, isRise ? upColor : dnColor, false, true);
-    }
-    if (datum.amplitude_pct !== undefined && datum.amplitude_pct !== null) {
-      const v = amf
-        ? amf(datum.amplitude_pct)
-        : datum.amplitude_pct.toFixed(2) + "%";
-      cell(row1, "振幅", v, axisColor);
-    }
+    cell(row1, "开", fmts.kline ? fmts.kline(datum.open) : datum.open, isUp ? upColor : dnColor);
+    cell(row1, "高", fmts.kline ? fmts.kline(datum.high) : datum.high, upColor);
+    cell(row1, "低", fmts.kline ? fmts.kline(datum.low) : datum.low, dnColor);
+    cell(row1, "收", fmts.kline ? fmts.kline(datum.latest) : datum.latest, isUp ? upColor : dnColor);
 
-    this.config.maList?.forEach((ma) => {
-      if (
-        super.isLegendItemVisible(ma.key) &&
-        datum[ma.key] !== undefined
-      ) {
-        const color = this.config.colors[ma.key] || "#0000ff";
-        const val = datum[ma.key];
-        cell(row2, ma.name, kf ? kf(val) : val.toFixed(3), color);
-      }
+    const commonIndicators = this._collectCommonIndicators(datum);
+    commonIndicators.forEach((ind) => {
+      cell(ind.row === 1 ? row1 : row2, ind.name, ind.value, ind.color, false, ind.bold);
     });
-    if (datum.share !== undefined && super.isLegendItemVisible("share")) {
-      const v = sf ? sf(datum.share) : datum.share;
-      cell(row2, "量", v, this.config.colors.share);
-    }
-    if (datum.amount !== undefined && super.isLegendItemVisible("amount")) {
-      const v = af ? af(datum.amount) : datum.amount;
-      cell(row2, "额", v, this.config.colors.amount);
-    }
 
     this.ctx.textAlign = "left";
     this.ctx.textBaseline = "middle";
@@ -488,7 +501,7 @@ export default class KlineChart extends ChartBase {
             : `${12 * this.dpr}px Arial`;
           this.ctx.fillText(c.tag, cursorX, rowY);
         }
-        if (c.val !== undefined && c.val !== null && c.val !== "") {
+        if (c.val) {
           this.ctx.fillStyle = c.valColor || axisColor;
           this.ctx.font = c.valBold
             ? `bold ${12 * this.dpr}px Arial`
@@ -506,55 +519,33 @@ export default class KlineChart extends ChartBase {
     drawRow(row2, row2Y);
   }
 
-  // 获取图例项数据
   getLegendItems() {
     if (!(this.config.data?.length > 0)) return [];
     const legendX = 60 * this.dpr;
     const legendY = this.chartArea.infoBarY + this.infoBarHeight;
     const legendItems = [];
-    // K线图例项
+
+    const drawIconDouble = (drawVisible) => (x, y) => {
+      const yOff = y - 6 * this.dpr;
+      if (drawVisible) {
+        this.drawLegendColorBox(x, yOff, 5 * this.dpr, 10 * this.dpr, this.config.colors.rising);
+        this.drawLegendColorBox(x + 5 * this.dpr, yOff, 5 * this.dpr, 10 * this.dpr, this.config.colors.falling);
+      } else {
+        for (const dx of [0, 5]) {
+          this.drawLegendBorder(x + dx * this.dpr, yOff, 5 * this.dpr, 10 * this.dpr, this.config.colors.hidden);
+        }
+      }
+    };
+
     legendItems.push({
       key: "kline",
       name: "K线图",
       x: legendX,
       y: legendY,
       visible: super.isLegendItemVisible("kline"),
-      drawIcon: (x, y) => {
-        if (super.isLegendItemVisible("kline")) {
-          this.drawLegendColorBox(
-            x,
-            y - 6 * this.dpr,
-            5 * this.dpr,
-            10 * this.dpr,
-            this.config.colors.rising
-          );
-          this.drawLegendColorBox(
-            x + 5 * this.dpr,
-            y - 6 * this.dpr,
-            5 * this.dpr,
-            10 * this.dpr,
-            this.config.colors.falling
-          );
-        } else {
-          this.drawLegendBorder(
-            x,
-            y - 6 * this.dpr,
-            5 * this.dpr,
-            10 * this.dpr,
-            this.config.colors.hidden
-          );
-          this.drawLegendBorder(
-            x + 5 * this.dpr,
-            y - 6 * this.dpr,
-            5 * this.dpr,
-            10 * this.dpr,
-            this.config.colors.hidden
-          );
-        }
-      },
+      drawIcon: drawIconDouble(super.isLegendItemVisible("kline")),
     });
 
-    // 均线图例项
     this.config.maList?.forEach((config, index) => {
       legendItems.push({
         key: config.key,
@@ -564,148 +555,52 @@ export default class KlineChart extends ChartBase {
         visible: super.isLegendItemVisible(config.key),
         drawIcon: (itemX, itemY) => {
           const color = this.config.colors[config.key] || "#0000ff";
-          this.drawLegendLine(
-            itemX,
-            itemY,
-            itemX + 10 * this.dpr,
-            itemY,
-            color,
-            2
-          );
-          this.drawLegendCircle(
-            itemX + 5 * this.dpr,
-            itemY,
-            2 * this.dpr,
-            color
-          );
+          this.drawLegendLine(itemX, itemY, itemX + 10 * this.dpr, itemY, color, 2);
+          this.drawLegendCircle(itemX + 5 * this.dpr, itemY, 2 * this.dpr, color);
         },
       });
     });
 
-    // 交易量图例项
     const maLength = this.config.maList?.length || 0;
-    legendItems.push({
-      key: "share",
-      name: "交易量",
-      x: legendX + (maLength + 1) * 80 * this.dpr,
-      y: legendY,
-      visible: super.isLegendItemVisible("share"),
-      drawIcon: (itemX, itemY) => {
-        this.drawLegendColorBox(
-          itemX,
-          itemY - 6 * this.dpr,
-          10 * this.dpr,
-          10 * this.dpr,
-          this.config.colors.share
-        );
-      },
-    });
-
-    // 交易金额图例项
-    legendItems.push({
-      key: "amount",
-      name: "交易金额",
-      x: legendX + (maLength + 2) * 80 * this.dpr,
-      y: legendY,
-      visible: super.isLegendItemVisible("amount"),
-      drawIcon: (itemX, itemY) => {
-        this.drawLegendColorBox(
-          itemX,
-          itemY - 6 * this.dpr,
-          10 * this.dpr,
-          10 * this.dpr,
-          this.config.colors.amount
-        );
-      },
+    const colorBoxItems = [
+      { key: "share", name: "交易量", color: this.config.colors.share },
+      { key: "amount", name: "交易金额", color: this.config.colors.amount },
+    ];
+    colorBoxItems.forEach((item, offset) => {
+      legendItems.push({
+        key: item.key,
+        name: item.name,
+        x: legendX + (maLength + 1 + offset) * 80 * this.dpr,
+        y: legendY,
+        visible: super.isLegendItemVisible(item.key),
+        drawIcon: (ix, iy) => {
+          this.drawLegendColorBox(ix, iy - 6 * this.dpr, 10 * this.dpr, 10 * this.dpr, item.color);
+        },
+      });
     });
 
     return legendItems;
   }
 
-  // 收集hover数据点
   collectHoverDataPoints(index) {
     const points = [];
     const data = this.config.data || [];
     const datum = data[index];
 
     if (!datum) return points;
-    const kf = this.config.formatter?.kline;
-    // 收集K线数据
+
     if (super.isLegendItemVisible("kline")) {
-      points.push({
-        seriesName: "开盘价",
-        value: kf ? kf(datum.open) : datum.open,
-        color: this.config.colors.rising,
-      });
-      points.push({
-        seriesName: "最高价",
-        value: kf ? kf(datum.high) : datum.high,
-        color: this.config.colors.rising,
-      });
-      points.push({
-        seriesName: "最低价",
-        value: kf ? kf(datum.low) : datum.low,
-        color: this.config.colors.falling,
-      });
-      points.push({
-        seriesName: "收盘价",
-        value: kf ? kf(datum.latest) : datum.latest,
-        color: this.config.colors.falling,
-      });
+      const kf = this.config.formatter?.kline;
+      points.push({ seriesName: "开盘价", value: kf ? kf(datum.open) : datum.open, color: this.config.colors.rising });
+      points.push({ seriesName: "最高价", value: kf ? kf(datum.high) : datum.high, color: this.config.colors.rising });
+      points.push({ seriesName: "最低价", value: kf ? kf(datum.low) : datum.low, color: this.config.colors.falling });
+      points.push({ seriesName: "收盘价", value: kf ? kf(datum.latest) : datum.latest, color: this.config.colors.falling });
     }
-    // 收集均线数据
-    this.config.maList?.forEach((config) => {
-      if (
-        super.isLegendItemVisible(config.key) &&
-        datum[config.key] !== undefined
-      ) {
-        const color = this.config.colors[config.key] || "#0000ff";
-        points.push({
-          seriesName: config.name,
-          value: kf ? kf(datum[config.key]) : datum[config.key].toFixed(3),
-          color: color,
-        });
-      }
+
+    this._collectCommonIndicators(datum).forEach((ind) => {
+      points.push({ seriesName: ind.name, value: ind.value, color: ind.color });
     });
-    // 收集交易量数据
-    if (super.isLegendItemVisible("share") && datum.share !== undefined) {
-      const sf = this.config.formatter?.share;
-      points.push({
-        seriesName: "交易量",
-        value: sf ? sf(datum.share) : datum.share,
-        color: this.config.colors.share,
-      });
-    }
-    // 收集交易金额数据
-    if (super.isLegendItemVisible("amount") && datum.amount !== undefined) {
-      const af = this.config.formatter?.amount;
-      points.push({
-        seriesName: "交易金额",
-        value: af ? af(datum.amount) : datum.amount,
-        color: this.config.colors.amount,
-      });
-    }
-    // 收集涨幅
-    if (datum.change_pct !== undefined && datum.change_pct !== null) {
-      const cf = this.config.formatter?.change;
-      const v = cf ? cf(datum.change_pct) : datum.change_pct.toFixed(2) + '%';
-      const isRise = Number(datum.change_pct) >= 0;
-      points.push({
-        seriesName: "涨幅",
-        value: v,
-        color: this.config.colors[isRise ? "rising" : "falling"],
-      });
-    }
-    // 收集振幅
-    if (datum.amplitude_pct !== undefined && datum.amplitude_pct !== null) {
-      const amf = this.config.formatter?.amplitude;
-      const v = amf ? amf(datum.amplitude_pct) : datum.amplitude_pct.toFixed(2) + '%';
-      points.push({
-        seriesName: "振幅",
-        value: v,
-        color: this.config.colors.axis,
-      });
-    }
+
     return points;
   }
 }

@@ -1,4 +1,3 @@
-import Reactive from "../../util/Reactive.js";
 import EventUtil from "../../util/EventUtil.js";
 import Base from "./Base.js";
 import Bindable from "./Bindable.js";
@@ -58,12 +57,12 @@ export default class ColorPicker extends Bindable(Showable(Base)) {
       }
     });
 
-    document.addEventListener("click", (e) => {
+    this._addListener(document, "click", (e) => {
       if (this.panel && !this.panel.contains(e.target) && e.target !== this.swatch) {
         this._closePanel();
       }
     });
-    document.addEventListener("keydown", (e) => {
+    this._addListener(document, "keydown", (e) => {
       if (e.key === "Escape") this._closePanel();
     });
 
@@ -313,10 +312,7 @@ export default class ColorPicker extends Bindable(Showable(Base)) {
   }
 
   setValue() {
-    const path = this.data.value?.path;
-    if (path) {
-      Reactive.set(window.data, path, this.value, this);
-    }
+    this._write(this.data.value, this.value);
   }
 
   fireChange() {
@@ -327,14 +323,11 @@ export default class ColorPicker extends Bindable(Showable(Base)) {
   }
 
   refreshValue() {
-    const path = this.data.value?.path;
-    if (path) {
-      this.value = Reactive.get(window.data, path);
-      if (this.value && /^#[0-9a-fA-F]{6}$/.test(this.value)) {
-        this.swatch.style.background = this.value;
-        this.textInput.value = this.value;
-        this._hsv = this._hexToHsv(this.value);
-      }
+    this.value = this._read(this.data.value);
+    if (this.value && /^#[0-9a-fA-F]{6}$/.test(this.value)) {
+      this.swatch.style.background = this.value;
+      this.textInput.value = this.value;
+      this._hsv = this._hexToHsv(this.value);
     }
   }
 

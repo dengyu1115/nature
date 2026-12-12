@@ -1,4 +1,4 @@
-import Reactive from "../../util/Reactive.js";
+import EventUtil from "../../util/EventUtil.js";
 
 export default (BaseClass) =>
   class extends BaseClass {
@@ -25,13 +25,7 @@ export default (BaseClass) =>
         display: "flex",
         flexDirection: "row",
       });
-      if (this.events.change) {
-        try {
-          this.changeHandle = new Function(this.events.change);
-        } catch (error) {
-          console.error(error);
-        }
-      }
+      this.changeFunc = EventUtil.compileAsync(this.events.change);
       this._buildStructure();
       element.append(this.input, this.clearBtn, this.icon);
       this.refreshShow();
@@ -40,19 +34,14 @@ export default (BaseClass) =>
     }
 
     refreshShow() {
-      const path = this.data.show?.path;
-      if (path) {
-        this.element.style.display = Reactive.get(data, path) ? "flex" : "none";
+      const show = this._read(this.data.show);
+      if (show !== undefined) {
+        this.element.style.display = show ? "flex" : "none";
       }
     }
 
     refreshValue() {
-      const path = this.data.value?.path;
-      if (path) {
-        this.value = Reactive.get(data, path);
-      } else {
-        this.value = null;
-      }
+      this.value = this._read(this.data.value, null);
       if (this.value) {
         this.input.value = this.value;
         this.clearBtn.style.display = "flex";
@@ -119,7 +108,7 @@ export default (BaseClass) =>
         e.stopPropagation();
         this.showPicker();
       });
-      document.addEventListener("click", () => {
+      this._addListener(document, "click", () => {
         if (this.picker && this.picker.parentNode) {
           this.hidePicker();
         }
@@ -132,11 +121,8 @@ export default (BaseClass) =>
       this.input.value = "";
       this.clearBtn.style.display = "none";
       if (changed) {
-        this.changeHandle?.call(this);
-        const path = this.data.value?.path;
-        if (path) {
-          Reactive.set(data, path, this.value, this);
-        }
+        this.changeFunc?.call(this);
+        this._write(this.data.value, this.value);
       }
     }
 
@@ -166,11 +152,8 @@ export default (BaseClass) =>
         this.value = value;
         this.input.value = value;
         this.clearBtn.style.display = "flex";
-        this.changeHandle?.call(this);
-        const path = this.data.value?.path;
-        if (path) {
-          Reactive.set(data, path, this.value, this);
-        }
+        this.changeFunc?.call(this);
+        this._write(this.data.value, this.value);
       }
       this._afterSelect();
       this.hidePicker();

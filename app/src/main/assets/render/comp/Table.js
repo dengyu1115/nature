@@ -1,5 +1,4 @@
 import EventUtil from "../../util/EventUtil.js";
-import Reactive from "../../util/Reactive.js";
 import Val from "../../util/Val.js";
 import Base from "./Base.js";
 
@@ -114,15 +113,7 @@ export default class Table extends Base {
    * 更新行数据
    */
   updateRows() {
-    const rows = this.data.rows;
-    if (rows?.path) {
-      const data = Reactive.get(window.data, rows.path);
-      this.rows = data || [];
-    } else if (rows?.data) {
-      this.rows = rows.data;
-    } else {
-      this.rows = [];
-    }
+    this.rows = this._read(this.data.rows, this.props.rows) || [];
     this.startIndex = 0;
     this.endIndex = Math.min(this.bodyRows, this.rows.length);
   }

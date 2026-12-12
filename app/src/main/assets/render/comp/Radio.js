@@ -1,5 +1,5 @@
-import Optionable from "./Optionable.js";
 import Base from "./Base.js";
+import Optionable from "./Optionable.js";
 
 export default class Radio extends Optionable(Base) {
   _inputType = "radio";

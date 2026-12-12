@@ -1,7 +1,6 @@
-import Reactive from "../../util/Reactive.js";
+import Base from "./Base.js";
 import Bindable from "./Bindable.js";
 import Showable from "./Showable.js";
-import Base from "./Base.js";
 
 export default class TextArea extends Bindable(Showable(Base)) {
   render() {
@@ -34,18 +33,21 @@ export default class TextArea extends Bindable(Showable(Base)) {
     return element;
   }
 
-  refreshReadOnly() { this.refreshBoolProp("readOnly"); }
+  refreshReadOnly() {
+    this.refreshBoolProp("readOnly");
+  }
 
-  refreshDisabled() { this.refreshBoolProp("disabled"); }
+  refreshDisabled() {
+    this.refreshBoolProp("disabled");
+  }
 
-  refreshValue() { this.refreshProp("value"); }
+  refreshValue() {
+    this.refreshProp("value");
+  }
 
   setValue() {
     const value = this.element.value;
     this.value = value;
-    const path = this.data.value?.path;
-    if (path) {
-      Reactive.set(data, path, this.value, this);
-    }
+    this._write(this.data.value, this.value);
   }
 }

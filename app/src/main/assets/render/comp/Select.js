@@ -1,10 +1,15 @@
 import EventUtil from "../../util/EventUtil.js";
-import Reactive from "../../util/Reactive.js";
 import Base from "./Base.js";
 
 export default class Select extends Base {
+  get _isMultiple() {
+    return this.props.multiple === "true";
+  }
+  get _isReadOnly() {
+    return this.props.readOnly === "true";
+  }
+
   render() {
-    // 创建容器
     const container = this.createElement("div");
     Object.assign(container.style, {
       display: "block",
@@ -18,21 +23,14 @@ export default class Select extends Base {
   }
 
   buildStructure() {
-    // 创建选择器显示区域
     this.selector = document.createElement("div");
-    // 显示文本
     this.text = document.createElement("span");
-    // 清空按钮
     this.clearBtn = document.createElement("span");
     this.clearBtn.innerHTML = "×";
-    this.clearBtn.style.display = "none"; // 默认隐藏
-    // 箭头图标
+    this.clearBtn.style.display = "none";
     this.arrow = document.createElement("span");
-    // 使用回旋镖形状的 Unicode 字符
     this.arrow.innerHTML = "^";
-    // 创建下拉列表
     this.dropdown = document.createElement("div");
-    // 创建选项列表
     this.opList = document.createElement("ul");
     this.selector.append(this.text, this.clearBtn, this.arrow);
     this.dropdown.append(this.opList);
@@ -79,23 +77,21 @@ export default class Select extends Base {
       margin: "0",
       padding: "0",
     });
-    // 绑定事件
     this.selector.addEventListener("click", (e) => {
       e.stopPropagation();
-      if (this.props.readOnly === "true") {
+      if (this._isReadOnly) {
         return;
       }
       this.toggle();
     });
-    // 清空按钮点击事件
     this.clearBtn.addEventListener("click", (e) => {
       e.stopPropagation();
-      if (this.props.readOnly === "true") {
+      if (this._isReadOnly) {
         return;
       }
       this.clearValue();
     });
-    document.addEventListener("click", (e) => {
+    this._addListener(document, "click", () => {
       this.close();
     });
   }
@@ -112,9 +108,9 @@ export default class Select extends Base {
   }
 
   refreshReadOnly() {
-    const path = this.data.readOnly?.path;
-    if (path) {
-      this.props.readOnly = Reactive.get(data, path) ? "true" : "false";
+    const val = this._read(this.data.readOnly);
+    if (val !== undefined) {
+      this.props.readOnly = val ? "true" : "false";
     }
   }
 
@@ -132,7 +128,6 @@ export default class Select extends Base {
       });
       if (item.disabled !== "true") {
         op.style.cursor = "pointer";
-        // 点击选项
         op.addEventListener("click", (e) => {
           e.stopPropagation();
           this.toggleValue(value);
@@ -161,86 +156,50 @@ export default class Select extends Base {
   }
 
   updateOptions() {
-    this.options = this.data.options?.data || this.props.options || [];
-    const path = this.data.options?.path;
-    // 如果有数据属性绑定input事件
-    if (path) {
-      const value = Reactive.get(data, path);
-      if (!value) {
-        return;
-      }
-      this.options = value;
-    }
+    const opts = this._read(this.data.options, this.props.options || []);
+    this.options = opts || [];
   }
 
   updateValue() {
-    // 初始化为数组
-    const multiple = this.props.multiple === "true";
-    const path = this.data.value?.path;
-    // 如果有数据属性绑定input事件
-    if (path) {
-      const value = Reactive.get(data, path);
-      if (multiple) {
-        this.value = value || [];
-      } else {
-        this.value = value ? [value] : [];
-      }
+    const value = this._read(this.data.value);
+    if (this._isMultiple) {
+      this.value = value || [];
     } else {
-      const value = this.data.value?.data;
-      if (multiple) {
-        this.value = value || [];
-      } else {
-        this.value = value ? [value] : [];
-      }
+      this.value = value != null ? [value] : [];
     }
   }
 
   toggleValue(value) {
     const val = this.value;
     const index = val.indexOf(value);
-    const multiple = this.props.multiple === "true";
     if (index > -1) {
       val.splice(index, 1);
     } else {
-      if (!multiple) {
+      if (!this._isMultiple) {
         val.length = 0;
       }
       val.push(value);
     }
-    const path = this.data.value?.path;
-    if (path) {
-      const v = multiple ? val : val.length > 0 ? val[0] : null;
-      Reactive.set(window.data, path, v, this);
-    }
+    const v = this._isMultiple ? val : val.length > 0 ? val[0] : null;
+    this._write(this.data.value, v);
   }
 
   toggleOption() {
-    if (this.props.multiple !== "true") {
+    if (!this._isMultiple) {
       this.close();
     }
-    const func = this.changeFunc;
-    if (func) {
-      func.call(this);
-    }
+    this._fireChange();
   }
 
   clearValue() {
-    const multiple = this.props.multiple === "true";
-    const path = this.data.value?.path;
-
     this.value = [];
-
-    if (path) {
-      const v = multiple ? [] : null;
-      Reactive.set(window.data, path, v, this);
-    }
-
+    this._write(this.data.value, this._isMultiple ? [] : null);
     this.updateUI();
+    this._fireChange();
+  }
 
-    const func = this.changeFunc;
-    if (func) {
-      func.call(this);
-    }
+  _fireChange() {
+    this.changeFunc?.call(this);
   }
 
   updateUI() {
@@ -263,7 +222,6 @@ export default class Select extends Base {
       ? labels.join(",")
       : this.props.placeholder;
 
-    // 根据是否有选中值来控制清空按钮的显示/隐藏
     this.clearBtn.style.display = labels.length ? "block" : "none";
   }
 }

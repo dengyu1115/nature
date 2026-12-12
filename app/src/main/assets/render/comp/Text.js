@@ -1,6 +1,6 @@
+import Base from "./Base.js";
 import Bindable from "./Bindable.js";
 import Showable from "./Showable.js";
-import Base from "./Base.js";
 
 export default class Text extends Bindable(Showable(Base)) {
   render() {
