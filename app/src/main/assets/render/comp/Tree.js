@@ -4,87 +4,64 @@ export default class Tree extends Base {
   render() {
     const element = this.createElement("div");
     this.element = element;
-    const tree = document.createElement("ul");
-    element.appendChild(tree);
-    this.tree = tree;
-    tree.style.paddingLeft = "0";
-    tree.style.margin = "0";
-    this.updateNodes();
-    this.buildTree();
+    this.tree = document.createElement("ul");
+    Object.assign(this.tree.style, { paddingLeft: "0", margin: "0" });
+    element.appendChild(this.tree);
+    this.refreshTree();
     return element;
   }
 
   refreshTree() {
-    this.updateNodes();
-    // 渲染树形结构
-    this.buildTree();
-  }
-
-  updateNodes() {
     this.nodes = this._read(this.data.nodes, this.props.nodes) || [];
-  }
-
-  buildTree(nodes) {
-    // 未传参时使用顶层节点
-    const targetNodes = nodes || this.nodes;
-    if (!targetNodes) return;
-
-    if (nodes) {
-      // 子节点递归：创建子树 ul 并返回
-      const ul = document.createElement("ul");
-      ul.style.paddingLeft = "20px";
-      targetNodes.forEach((node) => {
-        ul.appendChild(this.renderNode(node));
-      });
-      return ul;
-    }
-
-    // 顶层渲染：清空并重建
     this.tree.innerHTML = "";
-    targetNodes.forEach((node) => {
-      this.tree.appendChild(this.renderNode(node));
-    });
+    this.nodes.forEach((n) => this.tree.appendChild(this._renderNode(n)));
   }
 
-  renderNode(node) {
+  _renderNode(node) {
     const li = document.createElement("li");
-    li.style.listStyle = "none";
-    li.style.margin = "4px 0";
-    // 创建节点元素
+    Object.assign(li.style, { listStyle: "none", margin: "4px 0" });
+
     const item = document.createElement("div");
-    li.appendChild(item);
-    item.style.display = "flex";
-    item.style.alignItems = "center";
-    item.style.padding = "4px 8px";
-    item.style.cursor = "pointer";
-    // 创建图标元素
+    Object.assign(item.style, {
+      display: "flex", alignItems: "center", padding: "4px 8px", cursor: "pointer",
+    });
+
     const icon = document.createElement("span");
-    icon.style.marginRight = "8px";
-    icon.style.fontSize = "12px";
-    icon.style.transition = "transform 0.2s";
+    Object.assign(icon.style, {
+      marginRight: "8px", fontSize: "12px", transition: "transform 0.2s",
+    });
+
     item.appendChild(icon);
-    // 如果有子节点，添加事件
-    if (node.children && node.children.length > 0) {
+
+    const hasChildren = node.children?.length > 0;
+    if (hasChildren) {
+      const childUl = this._renderChildren(node.children);
+      const expanded = true;
       icon.textContent = "▶";
-      icon.style.transform = "rotate(90deg)";
-      // 递归创建子节点
-      const childUl = this.buildTree(node.children);
+      icon.style.transform = expanded ? "rotate(90deg)" : "rotate(0deg)";
       li.appendChild(childUl);
-      // 添加展开/收起功能
       item.addEventListener("click", (e) => {
         if (e.target !== icon) return;
-        const expanded = childUl.style.display !== "none";
-        childUl.style.display = expanded ? "none" : "";
-        icon.style.transform = expanded ? "rotate(0deg)" : "rotate(90deg)";
+        const isOpen = childUl.style.display !== "none";
+        childUl.style.display = isOpen ? "none" : "";
+        icon.style.transform = isOpen ? "rotate(0deg)" : "rotate(90deg)";
       });
     } else {
-      // 没有子节点时添加占位符
       icon.innerHTML = "&nbsp;&nbsp;&nbsp;";
     }
-    // 添加节点标签
+
     const label = document.createElement("span");
     label.textContent = node.label;
     item.appendChild(label);
+
+    li.appendChild(item);
     return li;
+  }
+
+  _renderChildren(nodes) {
+    const ul = document.createElement("ul");
+    ul.style.paddingLeft = "20px";
+    nodes.forEach((n) => ul.appendChild(this._renderNode(n)));
+    return ul;
   }
 }

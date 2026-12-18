@@ -1,6 +1,5 @@
 import Base from "./Base.js";
 import Chartable from "./Chartable.js";
-
 import Chart from "../../chart/LineChart.js";
 import Val from "../../util/Val.js";
 
@@ -16,20 +15,14 @@ export default class LineChart extends Chartable(Base) {
       scale: 1,
       transX: 0,
     };
-    this.updateConfig();
-    this.updateYIndices();
-    this.updateLegends();
-    this.updateData();
-    this.initChart();
+    this.refreshConfig();
     return element;
   }
 
   getYAxisIndex(yAxis, prop) {
     for (const [k, v] of Object.entries(yAxis)) {
       const idx = v.findIndex((i) => i.id === prop);
-      if (idx !== -1) {
-        return { position: k, index: idx };
-      }
+      if (idx !== -1) return { position: k, index: idx };
     }
     return { position: "left", index: 0 };
   }

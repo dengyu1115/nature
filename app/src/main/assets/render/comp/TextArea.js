@@ -13,33 +13,20 @@ export default class TextArea extends Bindable(Showable(Base), {
     element.placeholder = this.props.placeholder;
     element.rows = this.props.rows;
     element.cols = this.props.cols;
-
-    if (this.props.maxlength !== undefined && this.props.maxlength !== "") {
+    if (this.props.maxlength != null && this.props.maxlength !== "") {
       element.maxLength = this.props.maxlength;
     }
-
-    if (this.props.minlength !== undefined && this.props.minlength !== "") {
+    if (this.props.minlength != null && this.props.minlength !== "") {
       element.minLength = this.props.minlength;
     }
-
-    element.addEventListener("input", (e) => {
-      this.setValue();
-    });
-
-    element.addEventListener("change", (e) => {
-      this.setValue();
-    });
-
-    this.refreshReadOnly();
-    this.refreshDisabled();
-    this.refreshShow();
-    this.refreshValue();
+    element.addEventListener("input", () => this.setValue());
+    element.addEventListener("change", () => this.setValue());
+    this._bindAll();
     return element;
   }
 
   setValue() {
-    const value = this.element.value;
-    this.value = value;
+    this.value = this.element.value;
     this._write(this.data.value, this.value);
   }
 }

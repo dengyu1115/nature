@@ -1,6 +1,5 @@
 import Base from "./Base.js";
 import Chartable from "./Chartable.js";
-
 import Chart from "../../chart/KlineChart.js";
 
 export default class KlineChart extends Chartable(Base) {

@@ -2,69 +2,46 @@ import EventUtil from "../../util/EventUtil.js";
 import Base from "./Base.js";
 import Bindable from "./Bindable.js";
 import Showable from "./Showable.js";
+import Popupable from "./Popupable.js";
 import ColorUtil from "../../util/ColorUtil.js";
 
 const PAD = 6;
 const SV_SIZE = 150;
 const HUE_BAR_W = 15;
 
-export default class ColorPicker extends Bindable(Showable(Base)) {
+export default class ColorPicker extends Bindable(Showable(Popupable(Base)), {
+  value: { type: "prop" },
+}) {
+  get _trigger() { return this.swatch; }
+  get _popupCloseOnEsc() { return true; }
+
   render() {
     this.element = this.createElement("div");
-    this.element.style.display = "flex";
-    this.element.style.flexDirection = "row";
-    this.element.style.alignItems = "center";
-    this.element.style.position = "relative";
-    this.element.style.height = "24px";
-    this.element.style.border = "1px solid var(--color-border)";
-    this.element.style.borderRadius = "3px";
-    this.element.style.background = "var(--color-bg)";
-    this.element.style.boxSizing = "border-box";
-    this.element.style.overflow = "hidden";
+    Object.assign(this.element.style, {
+      display: "flex", flexDirection: "row", alignItems: "center",
+      position: "relative", height: "24px", border: "1px solid var(--color-border)",
+      borderRadius: "3px", background: "var(--color-bg)", boxSizing: "border-box", overflow: "hidden",
+    });
 
     this.swatch = this.createElement("div");
     Object.assign(this.swatch.style, {
-      cursor: "pointer",
-      background: "var(--color-primary)",
-      flexShrink: "0",
-      flexGrow: "0",
-      borderRadius: "3px 0 0 3px",
+      cursor: "pointer", background: "var(--color-primary)",
+      flexShrink: "0", flexGrow: "0", borderRadius: "3px 0 0 3px",
     });
-    this.swatch.addEventListener("click", () => {
-      this._togglePanel();
-    });
+    this.swatch.addEventListener("click", () => this.togglePopup());
 
     this.textInput = this.createElement("input");
     this.textInput.type = "text";
     Object.assign(this.textInput.style, {
-      flex: "1",
-      border: "none",
-      outline: "none",
-      borderRadius: "0",
-      padding: "0 6px",
-      fontSize: "11px",
-      height: "calc(100% - 2px)",
-      background: "transparent",
-      color: "var(--color-text)",
-      fontFamily: "monospace",
-      boxSizing: "border-box",
+      flex: "1", border: "none", outline: "none", borderRadius: "0",
+      padding: "0 6px", fontSize: "11px", height: "calc(100% - 2px)",
+      background: "transparent", color: "var(--color-text)",
+      fontFamily: "monospace", boxSizing: "border-box",
     });
     this.textInput.addEventListener("change", () => {
-      let v = this.textInput.value.trim();
-      if (ColorUtil.isHex(v)) {
-        this._setHex(v);
-      } else {
-        this.textInput.value = this.value || "";
-      }
-    });
-
-    this._addListener(document, "click", (e) => {
-      if (this.panel && !this.panel.contains(e.target) && e.target !== this.swatch) {
-        this._closePanel();
-      }
-    });
-    this._addListener(document, "keydown", (e) => {
-      if (e.key === "Escape") this._closePanel();
+      const v = this.textInput.value.trim();
+      if (ColorUtil.isHex(v)) this._setHex(v);
+      else this.textInput.value = this.value || "";
     });
 
     this.element.append(this.swatch, this.textInput);
@@ -77,139 +54,139 @@ export default class ColorPicker extends Bindable(Showable(Base)) {
       this.textInput.style.height = size + "px";
     };
     updateLayout();
-    if (!this.element.clientHeight) {
-      setTimeout(updateLayout, 0);
-    }
+    if (!this.element.clientHeight) setTimeout(updateLayout, 0);
 
-    this.refreshShow();
-    this.refreshValue();
+    this._bindAll();
     return this.element;
   }
 
-  _togglePanel() {
-    if (this.panel) {
-      this._closePanel();
-    } else {
-      this._openPanel();
-    }
+  closePopup() {
+    super.closePopup();
+    this._popup = null;
   }
 
-  _openPanel() {
+  _buildPopup() {
     if (!this._hsv) this._hsv = ColorUtil.hexToHsv(this.value || "#ff0000");
 
     const panel = this.createElement("div");
-    this.panel = panel;
     const panelW = SV_SIZE + HUE_BAR_W + PAD * 4;
     const panelH = SV_SIZE + PAD * 3;
     Object.assign(panel.style, {
-      position: "fixed",
-      width: panelW + "px",
-      height: panelH + "px",
-      background: "var(--color-bg, #ffffff)",
-      border: "1px solid var(--color-border, #e0e0e0)",
-      borderRadius: "6px",
-      boxShadow: "0 4px 16px rgba(0,0,0,0.2)",
-      padding: PAD + "px",
-      zIndex: "9999",
-      display: "flex",
-      gap: PAD + "px",
-      fontFamily: "sans-serif",
+      width: panelW + "px", height: panelH + "px",
+      background: "var(--color-bg, #ffffff)", border: "1px solid var(--color-border, #e0e0e0)",
+      borderRadius: "6px", boxShadow: "0 4px 16px rgba(0,0,0,0.2)",
+      padding: PAD + "px", zIndex: "9999", display: "flex",
+      gap: PAD + "px", fontFamily: "sans-serif",
     });
 
-    const svWrap = this.createElement("div");
-    Object.assign(svWrap.style, {
-      width: SV_SIZE + "px",
-      height: SV_SIZE + "px",
-      position: "relative",
-      overflow: "hidden",
-      cursor: "crosshair",
-    });
+    const svWrap = this._makeDragWrap(SV_SIZE);
+    this.svCanvas = this._makeCanvas(SV_SIZE, SV_SIZE);
+    svWrap.appendChild(this.svCanvas);
     svWrap.addEventListener("mousedown", (e) => this._svDown(e));
     svWrap.addEventListener("touchstart", (e) => this._svDown(e), { passive: false });
-
-    this.svCanvas = document.createElement("canvas");
-    this.svCanvas.width = SV_SIZE;
-    this.svCanvas.height = SV_SIZE;
-    Object.assign(this.svCanvas.style, {
-      width: SV_SIZE + "px",
-      height: SV_SIZE + "px",
-      display: "block",
-    });
-    svWrap.appendChild(this.svCanvas);
     panel.appendChild(svWrap);
     this.svWrap = svWrap;
 
-    const hueWrap = this.createElement("div");
-    Object.assign(hueWrap.style, {
-      width: HUE_BAR_W + "px",
-      height: SV_SIZE + "px",
-      position: "relative",
-      cursor: "pointer",
-    });
+    const hueWrap = this._makeDragWrap(HUE_BAR_W);
+    this.hueCanvas = this._makeCanvas(HUE_BAR_W, SV_SIZE);
+    Object.assign(this.hueCanvas.style, { borderRadius: "3px" });
+    hueWrap.appendChild(this.hueCanvas);
     hueWrap.addEventListener("mousedown", (e) => this._hueDown(e));
     hueWrap.addEventListener("touchstart", (e) => this._hueDown(e), { passive: false });
-
-    this.hueCanvas = document.createElement("canvas");
-    this.hueCanvas.width = HUE_BAR_W;
-    this.hueCanvas.height = SV_SIZE;
-    Object.assign(this.hueCanvas.style, {
-      width: HUE_BAR_W + "px",
-      height: SV_SIZE + "px",
-      display: "block",
-      borderRadius: "3px",
-    });
-    hueWrap.appendChild(this.hueCanvas);
     panel.appendChild(hueWrap);
     this.hueWrap = hueWrap;
 
     this._drawHue();
     this._drawSv();
-
-    document.body.appendChild(panel);
-
-    const rect = this.swatch.getBoundingClientRect();
-    let left = rect.left;
-    let top = rect.bottom + 4;
-    if (left + panelW > window.innerWidth) {
-      left = window.innerWidth - panelW - 4;
-    }
-    if (top + panelH > window.innerHeight) {
-      top = rect.top - panelH - 4;
-    }
-    panel.style.left = left + "px";
-    panel.style.top = top + "px";
+    return panel;
   }
 
-  _closePanel() {
-    if (this.panel) {
-      this.panel.remove();
-      this.panel = null;
-    }
+  _positionPopup() {
+    const rect = this._trigger.getBoundingClientRect();
+    const panelW = SV_SIZE + HUE_BAR_W + PAD * 4;
+    const panelH = SV_SIZE + PAD * 3;
+    let left = rect.left;
+    let top = rect.bottom + 4;
+    if (left + panelW > window.innerWidth) left = window.innerWidth - panelW - 4;
+    if (top + panelH > window.innerHeight) top = rect.top - panelH - 4;
+    Object.assign(this._popup.style, {
+      position: "fixed", left: left + "px", top: top + "px",
+    });
+  }
+
+  _makeDragWrap(width) {
+    const wrap = this.createElement("div");
+    Object.assign(wrap.style, {
+      width: width + "px", height: SV_SIZE + "px",
+      position: "relative", overflow: "hidden", cursor: "crosshair",
+    });
+    return wrap;
+  }
+
+  _makeCanvas(w, h) {
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    Object.assign(canvas.style, { width: w + "px", height: h + "px", display: "block" });
+    return canvas;
+  }
+
+  _startDrag(wrap, e, onPoint) {
+    e.preventDefault();
+    const move = (ev) => {
+      const pt = ev.touches ? ev.touches[0] : ev;
+      const rect = wrap.getBoundingClientRect();
+      onPoint(pt, rect);
+    };
+    move(e);
+    const up = () => {
+      document.removeEventListener("mousemove", move);
+      document.removeEventListener("mouseup", up);
+      document.removeEventListener("touchmove", move);
+      document.removeEventListener("touchend", up);
+    };
+    document.addEventListener("mousemove", move);
+    document.addEventListener("mouseup", up);
+    document.addEventListener("touchmove", move, { passive: false });
+    document.addEventListener("touchend", up);
+  }
+
+  _svDown(e) {
+    this._startDrag(this.svWrap, e, (pt, rect) => {
+      let x = Math.max(0, Math.min(SV_SIZE, pt.clientX - rect.left));
+      let y = Math.max(0, Math.min(SV_SIZE, pt.clientY - rect.top));
+      this._hsv.s = (x / SV_SIZE) * 100;
+      this._hsv.v = 100 - (y / SV_SIZE) * 100;
+      this._onColorChange();
+    });
+  }
+
+  _hueDown(e) {
+    this._startDrag(this.hueWrap, e, (pt, rect) => {
+      let y = Math.max(0, Math.min(SV_SIZE, pt.clientY - rect.top));
+      this._hsv.h = (y / SV_SIZE) * 360;
+      this._onColorChange();
+    });
   }
 
   _drawHue() {
     const ctx = this.hueCanvas.getContext("2d");
     const grad = ctx.createLinearGradient(0, 0, 0, SV_SIZE);
     for (let i = 0; i <= 6; i++) {
-      const h = (i / 6) * 360;
-      grad.addColorStop(i / 6, ColorUtil.hsvToHex(h, 100, 100));
+      grad.addColorStop(i / 6, ColorUtil.hsvToHex((i / 6) * 360, 100, 100));
     }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, HUE_BAR_W, SV_SIZE);
-
     const hY = (this._hsv.h / 360) * SV_SIZE;
-    ctx.strokeStyle = "#fff";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
     ctx.strokeRect(1, hY - 3, HUE_BAR_W - 2, 6);
-    ctx.strokeStyle = "#000";
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = "#000"; ctx.lineWidth = 1;
     ctx.strokeRect(0.5, hY - 3.5, HUE_BAR_W - 1, 7);
   }
 
   _drawSv() {
     const ctx = this.svCanvas.getContext("2d");
     const h = this._hsv.h;
-
     const img = ctx.createImageData(SV_SIZE, SV_SIZE);
     for (let y = 0; y < SV_SIZE; y++) {
       const v = 100 - (y / SV_SIZE) * 100;
@@ -224,68 +201,12 @@ export default class ColorPicker extends Bindable(Showable(Base)) {
       }
     }
     ctx.putImageData(img, 0, 0);
-
     const sx = (this._hsv.s / 100) * SV_SIZE;
     const sy = ((100 - this._hsv.v) / 100) * SV_SIZE;
-    ctx.strokeStyle = "#fff";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(sx, sy, 5, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = "#000";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(sx, sy, 6, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  _svDown(e) {
-    e.preventDefault();
-    const move = (ev) => {
-      const pt = ev.touches ? ev.touches[0] : ev;
-      const rect = this.svWrap.getBoundingClientRect();
-      let x = pt.clientX - rect.left;
-      let y = pt.clientY - rect.top;
-      x = Math.max(0, Math.min(SV_SIZE, x));
-      y = Math.max(0, Math.min(SV_SIZE, y));
-      this._hsv.s = (x / SV_SIZE) * 100;
-      this._hsv.v = 100 - (y / SV_SIZE) * 100;
-      this._onColorChange();
-    };
-    move(e);
-    const up = () => {
-      document.removeEventListener("mousemove", move);
-      document.removeEventListener("mouseup", up);
-      document.removeEventListener("touchmove", move);
-      document.removeEventListener("touchend", up);
-    };
-    document.addEventListener("mousemove", move);
-    document.addEventListener("mouseup", up);
-    document.addEventListener("touchmove", move, { passive: false });
-    document.addEventListener("touchend", up);
-  }
-
-  _hueDown(e) {
-    e.preventDefault();
-    const move = (ev) => {
-      const pt = ev.touches ? ev.touches[0] : ev;
-      const rect = this.hueWrap.getBoundingClientRect();
-      let y = pt.clientY - rect.top;
-      y = Math.max(0, Math.min(SV_SIZE, y));
-      this._hsv.h = (y / SV_SIZE) * 360;
-      this._onColorChange();
-    };
-    move(e);
-    const up = () => {
-      document.removeEventListener("mousemove", move);
-      document.removeEventListener("mouseup", up);
-      document.removeEventListener("touchmove", move);
-      document.removeEventListener("touchend", up);
-    };
-    document.addEventListener("mousemove", move);
-    document.addEventListener("mouseup", up);
-    document.addEventListener("touchmove", move, { passive: false });
-    document.addEventListener("touchend", up);
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "#000"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(sx, sy, 6, 0, Math.PI * 2); ctx.stroke();
   }
 
   _onColorChange() {
@@ -306,21 +227,13 @@ export default class ColorPicker extends Bindable(Showable(Base)) {
   _setHex(hex) {
     this._hsv = ColorUtil.hexToHsv(hex);
     this._applyHex(hex);
-    if (this.panel) {
-      this._drawHue();
-      this._drawSv();
-    }
+    if (this._popup) { this._drawHue(); this._drawSv(); }
   }
 
-  setValue() {
-    this._write(this.data.value, this.value);
-  }
+  setValue() { this._write(this.data.value, this.value); }
 
   fireChange() {
-    if (this.events?.change) {
-      const func = EventUtil.compileNormal(this.events.change);
-      func?.call(this);
-    }
+    if (this.events?.change) EventUtil.compileNormal(this.events.change)?.call(this);
   }
 
   refreshValue() {

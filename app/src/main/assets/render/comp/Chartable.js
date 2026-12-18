@@ -22,20 +22,12 @@ export default (BaseClass) =>
       this.initChart();
     }
 
-    refreshSeries() {
-      this.refreshYIndices();
-    }
-
-    refreshMaList() {
-      this.updateMaList();
-      this.initChart();
-    }
+    refreshSeries() { this.refreshYIndices(); }
+    refreshMaList() { this.updateMaList(); this.initChart(); }
 
     updateConfig() {
       const config = this._read(this.data.config);
-      if (config) {
-        this.config = { ...this.config, ...config };
-      }
+      if (config) this.config = { ...this.config, ...config };
     }
 
     updateData() {
@@ -53,9 +45,7 @@ export default (BaseClass) =>
       const yIndices = this._read(this.data.yIndices, this.props.yIndices);
       if (!yIndices) return;
       this.config.yAxis = yIndices.reduce((map, i) => {
-        if (map[i.position] == null) {
-          map[i.position] = [];
-        }
+        if (map[i.position] == null) map[i.position] = [];
         map[i.position].push({
           id: i.prop,
           visible: true,
@@ -85,27 +75,12 @@ export default (BaseClass) =>
       });
     }
 
-    getVal(val, defVal) {
-      return defVal;
-    }
-
-    getYAxisIndex(yAxis, prop) {
-      return { position: "left", index: 0 };
-    }
-
     updateMaList() {
       const maList = this._read(this.data.maList, this.props.maList);
       if (!maList) return;
       this.config.maList = maList.map((item) => ({
-        key: item.prop,
-        name: item.title,
-        color: item.color,
+        key: item.prop, name: item.title, color: item.color,
       }));
-    }
-
-    buildFormatter(formatter) {
-      if (!formatter) return null;
-      return new Function(["value", "datum"], formatter);
     }
 
     initChart() {
@@ -114,5 +89,18 @@ export default (BaseClass) =>
       this._chart?.destroy?.();
       this._chart = new this._chartClass(this.element, this.config);
       this._chart.init();
+    }
+
+    destroy() {
+      this._chart?.destroy?.();
+      this._chart = null;
+      super.destroy();
+    }
+
+    getVal(val, defVal) { return defVal; }
+    getYAxisIndex(yAxis, prop) { return { position: "left", index: 0 }; }
+    buildFormatter(formatter) {
+      if (!formatter) return null;
+      return new Function(["value", "datum"], formatter);
     }
   };

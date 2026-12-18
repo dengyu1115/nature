@@ -38,6 +38,14 @@ export default (BaseClass, autoRefresh = {}) => {
         this.element[propName] = this.props[propName] === "true";
       }
     }
+
+    _bindAll() {
+      if (typeof this.refreshShow === "function") this.refreshShow();
+      Object.keys(autoRefresh).forEach((prop) => {
+        const fn = this[camelCaseProp(prop)];
+        if (typeof fn === "function") fn.call(this);
+      });
+    }
   }
 
   applyAutoRefresh(BindableClass, autoRefresh);

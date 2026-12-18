@@ -168,6 +168,7 @@
         return;
       }
       const curr = pageStack.pop();
+      curr.page?.destroy?.();
       const last = pageStack[pageStack.length - 1];
       window.data = last.data;
       window.mountedCompMap = last.comps;

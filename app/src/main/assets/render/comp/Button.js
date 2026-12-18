@@ -10,20 +10,11 @@ export default class Button extends Bindable(Showable(Base), {
   render() {
     const element = this.createElement("button");
     this.element = element;
-    this.setClickEvent();
-    this.refreshDisabled();
-    this.refreshShow();
-    this.refreshText();
-    return element;
-  }
-
-  setClickEvent() {
     const func = EventUtil.compileAsync(this.events.click);
-    if (!func) {
-      return;
+    if (func) {
+      element.addEventListener("click", (e) => { func.call(this, e, element); });
     }
-    this.element.addEventListener("click", (e) => {
-      func.call(this, e, this.element);
-    });
+    this._bindAll();
+    return element;
   }
 }

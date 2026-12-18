@@ -8,8 +8,7 @@ export default class Text extends Bindable(Showable(Base), {
   render() {
     const element = this.createElement(this.props.tag);
     this.element = element;
-    this.refreshShow();
-    this.refreshText();
+    this._bindAll();
     return element;
   }
 }

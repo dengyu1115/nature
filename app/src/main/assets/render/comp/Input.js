@@ -12,23 +12,14 @@ export default class Input extends Bindable(Showable(Base), {
     this.element = element;
     element.type = this.props.type;
     element.placeholder = this.props.placeholder;
-    element.addEventListener("input", (e) => {
-      this.setValue();
-    });
-    this.refreshReadOnly();
-    this.refreshDisabled();
-    this.refreshShow();
-    this.refreshValue();
+    element.addEventListener("input", () => this.setValue());
+    this._bindAll();
     return element;
   }
 
   setValue() {
-    const value = this.element.value;
-    if (this.props.type === "number") {
-      this.value = value ? +value : null;
-    } else {
-      this.value = value;
-    }
+    const v = this.element.value;
+    this.value = this.props.type === "number" ? (v ? +v : null) : v;
     this._write(this.data.value, this.value);
   }
 }
